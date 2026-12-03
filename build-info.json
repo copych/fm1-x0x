@@ -1,8 +1,13 @@
 {
-  "version": "1.2.1-live12",
-  "source": "54137ff58e4ddc1990ef798ec5ae4b2bd62776c9",
-  "sha256": "0ae408a824285b57679847e7c280003c377b0fbad715c90cd3a0d770d7a39d36",
+  "version": "1.2.1-live14",
+  "source": "ffda90ed9f6a42a458ae8288211d90992e213f55",
+  "sha256": "0586299873d4bd023ac8f1847377e2b580dafffdbddbb6c5c4d6529494d3b6c0",
   "bytes": 609682,
-  "package": "firmware/x0x-1.2.1-live12.fwsc",
-  "hardware_validation": "UNVERIFIED"
+  "package": "firmware/x0x-1.2.1-live14.fwsc",
+  "hardware_validation": "UNVERIFIED",
+  "documentation_revision": "47e64e4eb789496036c1f7494439894a581f1004",
+  "source_dirty": false,
+  "source_fingerprint": "b3599287b4b1f70e022f9e8ec33390b4eaeadf1f95b21d25c86057f269b0a0a2",
+  "wasm_sha256": "39c7b4b22048b50f977a9836f7c69ef5feffa895aaa8650c0ff72f75c54bbcf6",
+  "functional_validation": "NOT RUN"
 }
