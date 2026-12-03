@@ -1,0 +1,20 @@
+# Sound revision 6 delay positions and motion migrate once to the new grid.
+wait 300
+param 4 0 8 10
+lane 4 0 8 3 11
+sndrev 6
+tap SAVE
+wait 300
+reboot
+wait 300
+expect sound4.0.8 3
+expect laneval4.0.8.3 4
+expect laneval4.0.8.4 255
+# A current 1/1 stays 1/1 rather than being migrated again.
+param 4 0 8 8
+tap SAVE
+wait 300
+reboot
+wait 300
+expect sound4.0.8 8
+expect laneval4.0.8.3 4

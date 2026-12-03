@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 const bytes=fs.readFileSync('build/emu/x0x.wasm'),output='docs/img/performer';
+const requested=new Set(process.argv.slice(2));
 fs.mkdirSync(output,{recursive:true});
 function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let n=0;n<8;n++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (c^0xffffffff)>>>0;}
 function chunk(name,data){const type=Buffer.from(name),out=Buffer.alloc(data.length+12);out.writeUInt32BE(data.length);type.copy(out,4);data.copy(out,8);out.writeUInt32BE(crc32(Buffer.concat([type,data])),data.length+8);return out;}
@@ -17,6 +18,7 @@ function png(pixels){
   return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),chunk('IDAT',zlib.deflateSync(raw)),chunk('IEND',Buffer.alloc(0))]);
 }
 async function capture(name,actions){
+  if(requested.size && !requested.has(name))return;
   let mem;
   const {instance}=await WebAssembly.instantiate(bytes,{wasi_snapshot_preview1:{clock_time_get:(a,b,o)=>{new DataView(mem.buffer).setBigUint64(o,0n,true);return 0;}}});
   const e=instance.exports;mem=e.memory;e._initialize();e.web_boot();
@@ -42,3 +44,5 @@ await capture('303-extra',({tap})=>tap(4));
 await capture('compressor',({tap})=>{tap(0);tap(0);tap(0);tap(0);});
 await capture('comp-detail',({tap})=>{tap(0);tap(0);tap(0);tap(0);tap(0);});
 await capture('roll',({tap,hold})=>{tap(13);tap(10);tap(0);hold((1<<18)|1);});
+await capture('phrase',({tap,key})=>{tap(13);key(10);});
+await capture('generation',({tap,key})=>{tap(13);key(13);});

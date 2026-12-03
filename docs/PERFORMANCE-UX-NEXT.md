@@ -613,3 +613,427 @@ were regenerated because doing so would execute the emulator. After separate
 approval run the master/stereo, native scenario and four WASM suites described
 above, then check the changed routing on hardware. Previous published firmware
 downloads are retained alongside the live12 installer and matching emulator.
+
+## Phrase offset first step — source prepared 2026-11-27, unbuilt/untested
+
+Baseline: source `54137ff58e4ddc1990ef798ec5ae4b2bd62776c9` (Live12), clean
+tracked working tree before changes; no git submodules reported. Target remains
+M-VAVE FM-1, unchanged board/loader/SDK/toolchain/build flags from the Live12
+record above. No new target or emulator artifact was made.
+
+Scope: fifth black key opens a 303-only PHRASE surface. K1 rotates complete
+steps within the active length; clockwise delays them, counterclockwise advances
+them. Existing part keys keep this surface when choosing A/B; other surfaces
+retain their current mappings. K2–K4, PRESETS and unmodified white keys are inert
+here. The fixed beat grid shows the whole phrase, pitch contour, accents, ties,
+slides and current sequencer position. Text uses existing 20/24 px fonts.
+
+The shift is stored by permuting the existing steps, not by adding a persistent
+offset field. This retains project byte layout and makes current LIKE/RETURN,
+musical undo/redo and SAVE paths carry the placed phrase. Hidden steps beyond
+length are untouched. Generator config, transpose, sound, mix, drum patterns and
+manual mutes are unchanged by rotation. New phrase generation intentionally
+replaces the phrase; DEVELOP edits the already placed steps. No AcidBox code or
+sample assets imported yet, and no autonomous Director behavior added.
+
+Execution: `live_knob -> engine_phrase_rotate -> engine_perform_request` runs
+in main; the bounded three-reversal permutation works on existing staging only,
+with constant scratch space. Selected phrases require forward/sixteenth playback,
+length 1–64 and automatic mutation off. Existing busy rejection and source hash
+validation prevent collision with captures, Director publication or stale pattern
+selection. Busy/unsupported requests are reported rather than queued silently.
+`engine_render -> motif_service -> perform_publish` still validates and copies
+the completed musical snapshot at a block boundary, before sequencer rendering.
+No immediate note-on is added, transport/playhead stays in place, existing note
+release/tie handling remains responsible for subsequent events. Device cadence
+remains 44.1 kHz stereo, render calls capped at 256 frames; the existing 512-frame
+I2S half-buffer deadline is about 11.61 ms. Physical continuity/timing unmeasured.
+
+Prepared checks (NOT RUN): motif host cases cover all lengths 1–64 and shifts
+−64..+64, inverse rotation, complete note/flags permutation, hidden-step/config
+preservation, malformed lengths and LIKE recall. Real-WASM performer cases cover
+direct entry, K1 direction/wrap, inactive K2–K4, independent B, undo/redo,
+LIKE/RETURN, selection retention, HOME exit and finite playback. A web-only
+readback exports packed note/flags for those checks; it adds nothing to hardware.
+After authorization build firmware and emulator, run motif and emulator performer
+regressions plus retained build/package checks, then inspect the actual display.
+Hardware follow-up: rotate while playing slide/tie-heavy phrases, test external
+MIDI note-off, linked A/B, save/reload, rapid turns/busy handling and peak load.
+
+| Compliance category | Status and evidence |
+| --- | --- |
+| Target / build / ABI | UNVERIFIED — no compilation requested/performed; target, build flags and loader contract unchanged in source. |
+| Audio hot path / numerics | PASS for inspected structural scope — rotation and drawing are main-loop work; existing bounded publish/copy path reused; no new sample-loop math, allocation, I/O or waits. Target instructions/cost UNVERIFIED. |
+| Execution ownership / synchronization | PASS for inspected scope — existing exclusive staging/mailbox, pattern/source-hash validation and render-owned publication retained; explicit busy rejection. Audible continuity UNVERIFIED. |
+| Memory / storage / I/O | PASS for inspected fixed-size/layout scope — no new hardware state buffers or stored fields; only constant scratch for main-loop permutation. New linker/peak stack totals and save round-trip UNVERIFIED. |
+| Dependencies / includes / licenses | PASS — no new dependencies/includes/assets, existing GPL notices retained. |
+| Compatibility / package / recovery | PASS for source layout scope — pattern/project serialization, package and loader code unchanged; target install/recovery and persisted round-trip UNVERIFIED. |
+| Host functional validation | UNVERIFIED — regression cases added but not executed, per standing user preference to ask before building/testing. Source diff reviewed only. |
+| Hardware real-time validation | UNVERIFIED — no device flashed, timed or listened to. |
+
+## Delay grid — source prepared 2026-11-28, no build/tests
+
+On top of the unbuilt phrase-offset work, TIME now enumerates exactly 1/32,
+1/16, 1/4, 3/8, 1/2, 5/8, 6/8, 7/8, 1/1. Quarter-note beat multipliers are
+0.125, 0.25, 1, 1.5, 2, 2.5, 3, 3.5, 4. Named enum/sentinel bounds the tables,
+descriptor and DSP lookup. Default is 1/4, the nearest new option to the old
+3/16 default. Legacy saved values and nonempty delay-time motion values migrate
+to nearest musical lengths under sound revision 7, after the stream loads.
+MOT_NONE remains untouched; old matching lengths retain their durations.
+The object layout/package/loader are unchanged; downgrading to pre-revision-7
+firmware does not reverse the new selection IDs. Retain an old project backup
+if returning to an earlier build.
+
+Changed: fxbus.h/c division enum/names/beat lookup/default/bounds; x0x.h and
+project.c sound revision/migration; drum909 host comparison iteration bound;
+performer guide. Baseline remains Live12 plus prepared offset changes. DSP
+execution model is unchanged: existing queued parameter/BPM control path calls
+fx_retime; process_st uses the prepared time. Migration runs only during project
+load, not in audio. No new audio buffers, rendering loops or allocations.
+The existing delay-capacity fallback still halves requests until they fit the
+unchanged 55432-sample buffer; a long selected division may therefore sound at
+half/quarter its nominal duration. This patch changes choices, not delay capacity.
+
+Compliance: target/build/ABI UNVERIFIED (no build); hot-path/numerics PASS for
+source scope (float constants, bounded table, original retiming/fallback);
+ownership/synchronization PASS for source scope (existing queued application);
+memory/storage/I/O PASS for inspected fixed-size/layout scope, new totals and
+round-trip UNVERIFIED; dependencies/includes/licenses PASS (no additions);
+compatibility/package/recovery UNVERIFIED for revision-7 migration/physical
+rollback, package/loader source unchanged; host functional validation UNVERIFIED;
+hardware real-time validation UNVERIFIED. No tests, build, emulator execution,
+captures, flash, commit or publication performed for this change. After approval,
+check all nine displayed choices/timing/bounds, old/current project reload and
+motion-lane conversion with MOT_NONE, tempo folding and stereo delay rendering.
+External 9W9 comparisons need musical-time alignment because their division
+indices/default grid differ intentionally from this new selection grid.
+
+## Roadmap step 1 — generation source pass, awaiting build/audition
+
+User approved following the five-step roadmap in order, retaining the standing
+no-build/no-tests instruction. Baseline remains source `54137ff` plus unbuilt
+phrase-offset and delay-grid work. FM-1 board, loader, SDK/toolchain and build
+flags remain those recorded for Live12. No new artifacts or qualification.
+
+Added `seq/acidgen.h`, used only for LIVE `PERFORM_NEW` in main-loop staging.
+It takes AcidBox as a design reference for beat-dependent occupancy and weighted
+pitch choice, adding an eight-step recurring motif, independently selectable
+accent/slide flags, and a B response that leaves space around A. It retains the
+existing six scale vocabularies rather than copying AcidBox's exact note pools.
+This is an independent adaptation, not a bit-identical AcidBox generator. The
+reference URL/author/license attribution is recorded in the header. Classic
+TB-3PO generation/mutation remains unchanged; DEVELOP changes the already placed
+phrase. Dense drums add seed-selected electro pickups, final-beat fill candidates
+and call/response percussion. Fullness through 75, hat choking, nested density,
+kit role mapping and weirdness/count independence retain their source rules.
+
+B-only discovery snapshots unselected A as a read dependency, with automatic
+mutation off and publication checking its pattern ID/hash. A is never included
+in B-only writes/undo. Existing staging buffers and mailbox publication are reused;
+no synthesis, send routing or sample changes. Automatic evolving fills/ramps and
+the section definitions remain roadmap steps 2/3.
+
+Shared performance root uses the removed brightness byte at settings offset 17,
+with a compile-time layout guard and sound revision 8. Encoding is OFF=0 and
+C..B=1..12; newly initialized projects use A. Older/invalid settings migrate to
+OFF; ancient short settings missing the revision byte are explicitly revision 0.
+The sequencer reads one byte at note events and adds root minus phrase generator
+root to the existing note/transpose calculation, clipping MIDI 0..127. Both audio
+and MIDI use that same result and existing note-off ownership. A root change does
+not rewrite steps, reset transport or force a held/tied note retrigger. Incoming
+live MIDI pitches remain unchanged. LIKE/RETURN/undo carry phrases and anchors;
+shared root stays outside musical snapshots and is saved with settings.
+
+The sixth black key opens a four-control GENERATE surface: ROOT, DENS, ACCENT,
+SLIDE. Only ROOT alters current playback; the other knobs configure the next
+explicit OCT+ discovery. A/B selection retains GENERATE. White keys and PRESETS
+are inert here; sound macros and synth edits cannot happen accidentally. Existing
+classic ROOT redirects to the shared root when enabled, preserving the phrase's
+stored pitch anchor. The fifth black key remains the prepared offset view.
+
+Execution: generator/drum family selection, staging and screen drawing are main
+loop work. Publish remains `engine_render -> motif_service -> perform_publish`
+at block entry. `seq_advance -> fire_bass` adds only bounded integer root arithmetic
+at note events, not per sample. Shared root follows the existing sequencer model
+(main writes a volatile byte like other control fields; audio reads it). No new
+tasks, IRQs, blocking, allocation, file I/O, double or library math in audio.
+44.1 kHz stereo and the existing 256-frame render cap / 512-frame I2S half-buffer
+deadline (~11.61 ms) are unchanged; additional event cost is unmeasured.
+
+Prepared, NOT RUN: acidgen host cases for determinism, scale membership, strong
+beats, combined accent/slide, density-zero silence, lengths and hidden cells;
+sequencer cases for all shared roots with differently anchored A/B, unchanged
+phrase bytes, MIDI agreement and stop; expanded dense drum seed diversity;
+WASM cases for direct entry, root without regeneration, LIKE/RETURN under current
+root, A/B selection and generator controls leaving synth settings alone. All
+earlier offset/delay cases also remain unrun. After approval run those suites,
+old/current settings round-trip (including short revision-0 records), event/MIDI
+clipping/held-slide stress, and actual browser/HW audition against AcidBox.
+Musical appeal cannot be asserted from source review.
+
+| Compliance category | Status and evidence |
+| --- | --- |
+| Target / build / ABI | UNVERIFIED — no compile/link; same target/toolchain/SDK, settings byte offset guarded. |
+| Audio hot path / numerics | PASS for inspected structural scope — bounded integer note-event offset only; generation stays main; no new audio allocation, I/O, waits, double or libm. Target cost/disassembly UNVERIFIED. |
+| Execution ownership / synchronization | PASS for inspected scope — existing single-byte sequencer controls and exclusive staged publication, added read-dependency validation. Device visibility/timing UNVERIFIED. |
+| Memory / storage / I/O | PASS for inspected bounded/layout scope — former settings byte reused, existing staging reused, bounded static tables; runtime seq/root/dependency byte and new code need linker/stack totals. Migration/round-trip UNVERIFIED. |
+| Dependencies / includes / licenses | PASS for inspected scope — one application-local header, design-source attribution, no copied assets, SDK/dependency changes or platform initialization. |
+| Compatibility / package / recovery | UNVERIFIED for revision-8 migration/device recovery. Layout/package/loader source unchanged; pre-root projects start OFF. Pre-revision firmware cannot interpret/reverse the new root/delay semantics; use an earlier project backup when downgrading. |
+| Host functional validation | UNVERIFIED — regression cases prepared, none executed; source diff inspection only. |
+| Hardware real-time validation | UNVERIFIED — no device flashed, listened to, profiled or soaked. |
+
+## Live13 local build and validation — 2026-11-28
+
+User authorized building and testing. This supersedes the unbuilt/untested status
+of the offset, delay-grid and generation/root source passes above. No commit,
+push, GitHub Pages deployment or hardware flash performed. Source remains a dirty
+checkout based on `54137ff58e4ddc1990ef798ec5ae4b2bd62776c9`.
+
+Final source fingerprint (firmware, browser source/assets, generated headers and
+build inputs enumerated in `build/live13-source-manifest.json`):
+`9d5a23f90d537d4fdaf7d6f9c03788f70e9d22c7bb38803777f7067a000613f0`.
+
+Final artifacts:
+
+- Firmware `build/x0x-1.2.1-live13.fwsc`: 609682 bytes, FM-1_9010201.
+- Firmware SHA-256: `a50479a3527b42aead535caf3451bce21acf9a3be2028c55a371a7ce4e8e14b8`.
+- Application 449248 bytes; ordinary RAM 96468/98304 (1836 free).
+- Pool 331752/344064 (12312 free), existing 8192-byte reserve retained.
+- Matching WASM 548635 bytes, Emscripten 3.1.69, X0X_VERSION=1.2.1-live13.
+- WASM SHA-256: `e87996f3292dc2828b6dae22a78ee9a9875c1d192de0d8f6938311efd114dbcc`.
+- Retained build checks PASS: 909 call-free RAM-text instructions, no software
+  double routines, register accesses confined to HAL, loader/package integrity.
+
+Build: installed JieLi/AC79 kit through `tools/build-fm1-wsl.sh --release
+1.2.1-live13`. Tests: `X0X_SKIP_EXTERNAL_REFS=1 X0X_VERSION=1.2.1-live13
+tools/test-fm1-wsl.sh`. Emscripten needs the installed WSL Node compatibility
+wrapper: final standalone emulator build explicitly used `EM_NODE_JS=.../tools/
+wsl-bin/node` (an initial direct invocation failed with Node exec-format error).
+Firmware was rebuilt after functional fixes. The full runner eventually returned
+exit 0; then `build/verify-live13-final.sh` freshly rebuilt the host after the
+MIDI fix, passed the sequencer, all 47 supported application scenarios, all five
+WASM suites and final package/install checks. A last root-OFF font-only adjustment
+was rebuilt into firmware/WASM, rechecked with performer/root-storage suites,
+package/install checks, and visually checked in browser. No functional source
+changes followed those checks.
+
+Tests found and corrected:
+
+1. MIDI CC scenario still expected the former delay maximum 12; corrected to 8.
+2. Delay ignored exactly 20 BPM and fell back to 120; both BPM acceptance and
+   retiming now include 20. All nine divisions pass timing/capacity-fold checks at
+   20, 60, 125 and 275 BPM, plus descriptor names/default and bounds.
+3. Root-shifted MIDI note 0 could miss its note-off because zero was the empty
+   sentinel. Runtime tracking now stores note+1, preserving 0 as empty. A failing
+   regression now passes for note-zero legato release, upper clipping, all roots,
+   differently anchored A/B, unchanged phrases and MIDI/audio pitch agreement.
+4. Browser review found ACCENT clipped and legacy ROOT OFF clipped. ACC is now
+   the short label; OFF uses the existing 20 px named-value font (notes remain
+   36 px). Fresh framebuffer previews are in docs/img/performer/{phrase,generation}.png.
+
+Passing scope includes acid generation legality/determinism/rhythm weighting,
+all phrase lengths/rotations and inverse/capture, drum landmarks/dense-family
+diversity, shared-root playback and current/legacy/short settings, delay motion
+conversion and no second migration, musical undo/redo/LIKE/RETURN, stereo/DSP
+golden renders, reverb/master, backup/storage/installer/loader mocks, synchronized
+FX/rolls and full-mix filtering. Host/WASM comparison: 168021 samples, peak 0.261,
+maximum difference 3.05e-5 (output rounding). Repeat cycle errors were 1.19e-7 at
+1/8, 1/16 and 1/32. This does not establish FM-1 CPU headroom or musical appeal.
+
+Explicit omissions: external schwung-9W9/8W8/303 reference repositories unavailable,
+excluded using the runner's explicit flag; optional schwung-tb3po comparison also
+unavailable. Eight retired breakbeat scenarios skipped. Optional fm1-reader page
+voice absent, existing screen-reader text still works. No physical installation,
+recovery, audio listening, timing, stack or soak qualification.
+
+Browser smoke used an isolated localhost origin: boot, discovery, phrase view,
+K1 rotation, generation view, root adjustment, playback and screen-reader text.
+Actual key presses required sufficient hold duration; short clicks occasionally
+miss the emulator input scan, so the smoke used held presses. Final local page
+was booted without clearing existing saved music; its legacy project correctly
+loaded ROOT OFF. Final typography was checked on that state. Local installer and
+emulator copies match the final package and WASM. Their build-info explicitly
+marks dirty source and its fingerprint. URLs: http://127.0.0.1:8001/install/ and
+http://127.0.0.1:8001/emu/. Public GitHub pages remain Live12.
+
+| Compliance category | Final evidence/status |
+| --- | --- |
+| Target / build / ABI | PASS for build/link/package scope — matched installed kit, flags and integrity checks retained; artifact sizes/hashes above. |
+| Audio hot path / numerics | PASS for inspected source/build scope — generation/rotation in main, bounded integer note-event root/valid MIDI tracking, no new audio allocations/I/O/waits/double; build rejects soft-double routines. Hardware cost UNVERIFIED. |
+| Execution ownership / synchronization | PASS for source/host scope — exclusive staging, dependency hash checks, audio-owned publish, existing single-byte root controls; host/WASM regressions pass. Device timing/cache visibility UNVERIFIED. |
+| Memory / storage / I/O | PASS for static budgets and host scope — linker totals above, unchanged persistent object size, guarded settings-byte reuse, revision 7/8 migration/round-trip tests pass. Peak hardware stack/contention UNVERIFIED. |
+| Dependencies / includes / licenses | PASS for inspected scope — local generator header and documented attribution, no SDK/tasks/assets added. |
+| Compatibility / package / recovery | PASS for host migration/package/backup/installer/loader simulation scope. Physical install/recovery UNVERIFIED; downgrade needs an earlier project backup. |
+| Host functional validation | PASS for the supported scope above, 47 application scenarios and five WASM suites; external comparisons/retired scenarios explicitly excluded, not counted as passes. |
+| Hardware real-time validation | UNVERIFIED — no device flashed, listened to or timed. Validate full-ensemble/FX/MIDI load, stack and underruns, root changes through ties, fast controls, save/reload, and installation/recovery on FM-1 before qualification. |
+
+## User audition feedback — 2026-11-29
+
+User reports unintuitive bassline density and confusing navigation/key mappings.
+Drum generation is explicitly frozen pending further user audition, despite the
+automated structural checks above; those checks did not establish musical appeal.
+No drum rollback was requested and no drum code was changed in response.
+
+Read current live_surface/performer_ui/ui routing and acidgen source. DENS only
+changes generator configuration; OCT+ is required. Probability is scaled by beat
+weight (and normalized against 70), motifs can copy rests, and B spacing can
+remove hits after generation. Consequently 100 does not mean full occupancy.
+Each discovery uses a fresh seed, preventing a density-only comparison. User was
+asked separately about predictable occupancy and immediate same-motif reshaping;
+no generator change made before that behavior is resolved.
+
+Expanded PERFORMER.md with the actual Live13 topology, every surface/group's
+K1–K4 mapping, black/white key contexts, modifiers, selection retention, classic
+entry/return, generator behavior, macro side effects, FX/automation/section keys,
+and save/capture distinctions. Documented existing nonuniform routing rather
+than implying the proposed flat mapping is implemented. In particular MIX keys
+mute instead of select, repeated ARP requests coordination, temporary FX is not
+global, and coordination from a bass focus targets 909 even if Weird/Full knobs
+still address a previously focused 808.
+
+Documentation-only follow-up: no firmware build, tests, emulator execution,
+DSP/generation change, commit, flash or publication. Live13 artifacts retain the
+hashes/qualification limits above. A documentation HTML refresh is not a firmware
+or emulator build.
+
+## Agreed integrated density — source follow-up 2026-11-29
+
+User clarified: density 0 means one plain note and no other events; density 100
+means maximum note/event activity. Accent and Slide each range from zero events
+to all events allowed by that density. Changes remain next-generation settings,
+not live reshaping. Drum generation is frozen at its existing Live13 state.
+
+Pre-patch baseline is the tested Live13 source fingerprint `9d5a23f90d537d4fdaf7d6f9c03788f70e9d22c7bb38803777f7067a000613f0`,
+on dirty base `54137ff`; artifacts/hashes above remain unchanged. Planned scope:
+acidgen.h event selection, its host regression source and user documentation only.
+Call path remains main `engine_perform_request(PERFORM_NEW) -> acidgen_generate`
+on staging; existing render-owned copy/hash publication is unchanged. Audio
+stays 44.1 kHz, 256-frame render cap, 512-frame I2S half-buffer (~11.61 ms).
+Use bounded ranking with 128 bytes of main-loop scratch, no new pool/audio state,
+heap, I/O, blocking, tasks or renderer work. No build/tests authorized this turn.
+
+Implemented the prepared source contract in acidgen.h. It generates a latent
+pitch motif independently of density/articulation. A seeded beat-weighted rank
+then selects `1 + round((length-1)*density/100)` note positions; step zero is the
+plain root anchor. B's lead-avoidance changes rank instead of deleting selected
+hits, so density 100 remains full. Accent capacity is floor(active*density/100);
+slide capacity is floor(adjacent-active-pairs*density/100). Each respective knob
+fills 0..100% of its capacity with an independent stable rank. Thus 0 density
+always produces one unaccented/non-sliding event, and all three controls at 100
+produce a fully accented/sliding phrase. Invalid parameter bytes are bounded.
+
+This keeps deliberate discovery as the trigger; changing knobs alone does not
+alter the playing phrase. It preserves generator metadata/layout, root handling,
+rotation, snapshots, seeds and classical TB-3PO paths. New discovery output is
+intentionally different; saved notes are not regenerated during project loading.
+No drum code or drum tests changed. Drumgen hash remains
+`0197f0cb217ad5b45019fdd122c468f64990e9afcae8bfe68c2e7ed4bb35f5e0`.
+
+Updated but NOT RUN acidgen tests for one plain minimum, full A/B maximum against
+a fully occupied lead, monotonic fixed-seed occupancy, articulation independence
+and zero/max behavior, no slide into rests, deterministic/legal pitches and all
+lengths 1..64. No claimed new PASS: all results above refer to Live13. Existing
+local firmware/emulator artifacts remain Live13. Source was inspected and
+git diff whitespace checked only.
+
+| Compliance category | Status/evidence for density follow-up |
+| --- | --- |
+| Target / build / ABI | UNVERIFIED — no new compile/link; existing target/SDK/toolchain flags and stored layouts unchanged. |
+| Audio hot path / numerics | PASS for source scope — bounded integer ranking only in main-loop generation, no new sample/event-render math, double, allocation, I/O or waits. Target code cost UNVERIFIED. |
+| Execution ownership / synchronization | PASS for source scope — same exclusive main staging and audio-owned copy/publication; no live reshaping or new shared state. |
+| Memory / storage / I/O | PASS for inspected bounded/layout scope — 128-byte main-loop score scratch, fixed <=64-step loops, no new persistent/pool state; actual linker/stack totals UNVERIFIED. |
+| Dependencies / includes / licenses | PASS — existing local header and attribution retained, no dependencies/assets added. |
+| Compatibility / package / recovery | PASS for inspected layout scope — existing saved notes, settings, loader/package untouched; new generation intentionally changes output. New artifacts/device recovery UNVERIFIED. |
+| Host functional validation | UNVERIFIED — updated regressions not run, per standing ask-before-build/tests instruction. |
+| Hardware real-time validation | UNVERIFIED — no build flashed, auditioned, profiled or soaked. |
+
+## Corrected independent generation controls — 2026-11-29
+
+This clarification supersedes the integrated event budgets above. Density now
+controls notes only: `1 + round((length-1)*density/100)`. Accent count is
+`floor(present_notes*accent/100)`. Slide count is
+`min(floor(present_notes*slide/100), adjacent_active_pairs)`. Both use their
+existing independent seeded ranks. Thus one note at Density 0 may be accented;
+slides still require an active destination, including the loop boundary.
+All controls remain next-generation settings. Drum generation is untouched.
+
+Changed acidgen.h, its unrun regression assertions and PERFORMER.md. Existing
+main-loop staging, <=64-step bounds, 128-byte scratch, integer math, publication,
+storage and dependency paths remain unchanged. This is an arithmetic correction
+of the prepared unbuilt source, against the same dirty 54137ff/Live13 baseline.
+The eight-category gate above remains applicable: source review PASS for audio
+hot-path isolation/numerics, ownership/synchronization, bounded memory/storage,
+dependencies/licenses and layout compatibility; target build/ABI and actual
+memory/stack totals, host validation, package/device recovery and hardware
+real-time validation remain UNVERIFIED. No build or tests run; existing local
+firmware/emulator remain Live13. Before packaging: run acidgen and relevant
+performer/root regressions, target build/map checks and browser validation;
+hardware qualification still needs actual FM-1 timing, audition and soak.
+
+## Live14 play build — selection and gesture continuity, 2026-12-03
+
+User authorized build and commit to audition the revised workflow. No new test
+run requested; host, WASM and interactive browser tests intentionally skipped.
+Baseline: dirty 54137ff, previously built Live13 source fingerprint
+9d5a23f90d537d4fdaf7d6f9c03788f70e9d22c7bb38803777f7067a000613f0.
+Delivery includes accumulated Live13 source and the corrected independent
+note-density/articulation contract. Prior results do not validate this build.
+
+Part keys and ALGORITHM always enter native SOUND, including repeated selection
+and from MIX/PHRASE/GENERATE. EDIT explicitly switches native/extra. Part selection
+never mutes. HOME/REC key modifiers precede view commands; drum-voice operations
+use the last focused kit. Held FX overrides white keys in every LIVE view but
+does not steal visible knobs. SELECT cycles MIX/FX groups; HOME+SELECT changes
+tempo everywhere. ARP only opens Director; white key 10 requests coordination,
+using the same kit as its Weird/Full controls.
+
+Held regular FX and rolls survive LIVE view/focus/knob changes; original key-up
+releases them, as do transport stop and leaving LIVE. Roll kit remains captured
+by the existing audio-owned scheduler; main UI retains a byte for correct target
+feedback. No DSP, drumgen or audio-routing changes in this follow-up. Drumgen hash
+remains 0197f0cb217ad5b45019fdd122c468f64990e9afcae8bfe68c2e7ed4bb35f5e0.
+Regression sources updated but not run. No hardware flashed or qualified.
+
+Changed UI functions remain main-only; commands pass through the existing bounded
+queue to audio-owned state. No render work, heap, locks, storage I/O or double
+math added. Audio cadence stays 44.1 kHz, <=256-frame render chunks, 512-frame I2S
+half-buffer (~11.61 ms). Generator remains <=64-step bounded ranking with 128-byte
+main scratch. Persistent migrations are the previously documented Live13 root
+and delay revisions; this UI follow-up adds no stored fields or format revisions.
+Target build results and all eight compliance categories will be appended after
+build. Hardware stack/timing/soak and host validation remain UNVERIFIED.
+Public Pages stay Live12; locally package Live14 for audition.
+
+Live14 build results (2026-12-03):
+
+- Firmware command: `wsl.exe -d Ubuntu -u root --exec sh /mnt/c/Users/admin/Documents/ChatGPT/FM1-X0X-mod/tools/build-fm1-wsl.sh --release 1.2.1-live14`.
+- Emulator: `wsl.exe -d Ubuntu -u root --exec env EM_NODE_JS=/mnt/c/Users/admin/Documents/ChatGPT/FM1-X0X-mod/tools/wsl-bin/node X0X_VERSION=1.2.1-live14 sh /mnt/c/Users/admin/Documents/ChatGPT/FM1-X0X-mod/tools/build-emu-wsl.sh`.
+- Existing pi32v2 compiler, AC79 SDK d179b4484759423312073f5fbb232501aa491047,
+  existing release flags, SDK/loader contracts retained. Emscripten 3.1.69.
+- App 449632 B; ordinary RAM 96468/98304 (1836 free); pool 331752/344064
+  (12312 free, reserve 8192 retained). Loader image 7764 B; ota.bin 6526 B.
+- `.ram_text` 909 instructions, call-free; no soft-double helpers;
+  register-access audit remains HAL-only. All built-in image/size checks passed.
+- Package `build/x0x-1.2.1-live14.fwsc`, 609682 B, FM-1_9010201.
+  SHA256 `0586299873d4bd023ac8f1847377e2b580dafffdbddbb6c5c4d6529494d3b6c0`.
+- WASM 548851 B. SHA256
+  `39c7b4b22048b50f977a9836f7c69ef5feffa895aaa8650c0ff72f75c54bbcf6`.
+- Optional fm1-reader page voice absent; built-in screen-reader text remains.
+  Firmware, host/WASM regression and browser interactive tests were NOT run.
+  Only builds, source/diff review and artifact delivery checks were performed.
+
+| Compliance category | Live14 evidence/status |
+| --- | --- |
+| Target / build / ABI | PASS for build scope — FM-1 target and matching WASM compile/package completed with retained manifest, loader, ABI/size gates; no platform/clock/bootloader changes. |
+| Audio hot path / numerics | PASS for inspected/build scope — UI remains main-only, generator bounded outside render; call-free RAM closure and no soft-double gate pass. New hardware timing remains UNVERIFIED. |
+| Execution ownership / synchronization | PASS for source scope — existing fixed staging, queue and audio-owned effect/roll target retained; no new renderer sharing or blocking. Queue-pressure behavior not newly tested. |
+| Memory / storage / I/O | PASS for static bounds and linker totals above; <=64-step generator scratch 128 B, no new pool allocation or I/O. Hardware peak stack and contention UNVERIFIED. |
+| Dependencies / includes / licenses | PASS — no new dependencies/assets in UI correction; independent generator retains source-reference attribution and existing license notices. |
+| Compatibility / package / recovery | PASS for inspected layout/package-build scope — root/delay migrations documented above, no additional UI persistence changes; package/loader checks retained. Round trips and device recovery on this build UNVERIFIED. Back up before switching; older firmware does not reverse new root/delay IDs. |
+| Host functional validation | UNVERIFIED — no new test run authorized. Updated regression sources are unrun; old Live13 results apply only to that prior source. |
+| Hardware real-time validation | UNVERIFIED — no flash, physical control trial, audio audition, MIDI/I/O stress, stack measurement, timing or soak. |
+
+Before hardware qualification, run focused acidgen/performer/root-storage checks,
+then FM-1 gesture/release and modifier trials under maximum voice/FX load; measure
+render service time, underruns, stack/headroom and extended soak. This artifact
+is a local play build, not a hardware-qualified release.

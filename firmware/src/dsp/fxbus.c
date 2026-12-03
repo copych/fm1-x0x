@@ -6,10 +6,9 @@
 static void fx_room_coeffs(fxbus_t *f);
 static void fx_room_reset(fxbus_t *f);
 
-/* 1/32 1/16T 1/16 1/8T 1/16. 1/8 1/4T 1/8. 1/4 1/2T 1/4. 1/2 1/2. (in beats) */
-static const float fx_beats[13] = {
-    0.125f, 1.0f / 6.0f, 0.25f, 1.0f / 3.0f, 0.375f, 0.5f, 2.0f / 3.0f,
-    0.75f, 1.0f, 4.0f / 3.0f, 1.5f, 2.0f, 3.0f
+/* Fractions of a whole note, expressed in quarter-note beats. */
+static const float fx_beats[DELAY_DIVISIONS_COUNT] = {
+    0.125f, 0.25f, 1.0f, 1.5f, 2.0f, 2.5f, 3.0f, 3.5f, 4.0f
 };
 
 /* ---- parameters ---- */
@@ -21,8 +20,8 @@ typedef struct {
 } fx_pspec_t;
 
 static const char *const fx_dist_names[8] = { "Off", "Diode", "Clip", "SAT", "BFZ", "PDIST", "Fold", "Crush" };
-static const char *const fx_div_names[13] = {
-    "1/32", "1/16T", "1/16", "1/8T", "1/16.", "1/8", "1/4T", "1/8.", "1/4", "1/2T", "1/4.", "1/2", "1/2."
+static const char *const fx_div_names[DELAY_DIVISIONS_COUNT] = {
+    "1/32", "1/16", "1/4", "3/8", "1/2", "5/8", "6/8", "7/8", "1/1"
 };
 static const char *const fx_type_names[2] = { "DIGI", "TAPE" };
 static const char *const fx_onoff_names[2] = { "OFF", "ON" };
@@ -38,7 +37,7 @@ static const fx_pspec_t fx_p[FX_NPARAMS] = {
     [FX_RV_TONE]  = { { "RvTone", 127, 57, 0 }, CV_LIN, 0, 0.0f, 1.0f },
     [FX_RV_HPF]   = { { "RvHPF", 127, 62, 0 }, CV_EXP, X0X_EXP_FX_HPF, 0.0f, 0.0f },
     [FX_RV_LEVEL] = { { "RvLvl", 127, 85, 0 }, CV_LIN, 0, 0.0f, 1.2f },
-    [FX_DL_TIME]  = { { "DlTime", 12, 7, fx_div_names }, CV_SW, 0, 0.0f, 0.0f },
+    [FX_DL_TIME]  = { { "DlTime", DELAY_DIVISIONS_COUNT-1, DELAY_1_4, fx_div_names }, CV_SW, 0, 0.0f, 0.0f },
     [FX_DL_FDBK]  = { { "DlFdbk", 127, 52, 0 }, CV_LIN, 0, 0.0f, 0.85f },
     [FX_DL_TONE]  = { { "DlTone", 127, 51, 0 }, CV_LIN, 0, 0.0f, 1.0f },
     [FX_DL_LEVEL] = { { "DlLvl", 127, 85, 0 }, CV_LIN, 0, 0.0f, 1.2f },
@@ -70,11 +69,11 @@ static void fx_retime(fxbus_t *f)
 {
     int32_t i = f->dl_div;
     if (i < 0) i = 0;
-    if (i > 12) i = 12;
-    const float bpm = f->bpm > 20.0f ? f->bpm : 120.0f;
+    if (i >= DELAY_DIVISIONS_COUNT) i = DELAY_DIVISIONS_COUNT-1;
+    const float bpm = f->bpm >= 20.0f ? f->bpm : 120.0f;
     float ms = fx_beats[i] * 60000.0f / bpm;
     const float max_ms = (float)(f->dlen - 256) / D9_SR * 1000.0f;
-    while (ms > max_ms)                 /* longer than the line (1/2. under 90 BPM): half of it, */
+    while (ms > max_ms)                 /* longer than the line: half of it, */
         ms *= 0.5f;                     /* which is still on the beat; cutting it short is not */
     f->dl_time_ms = ms;
 }
@@ -149,7 +148,7 @@ void fxbus_set(fxbus_t *f, int i, int value)
 
 void fxbus_set_bpm(fxbus_t *f, float bpm)
 {
-    if (bpm > 20.0f && bpm != f->bpm) {
+    if (bpm >= 20.0f && bpm != f->bpm) {
         f->bpm = bpm;
         fx_retime(f);
     }
@@ -169,7 +168,7 @@ void fxbus_init(fxbus_t *f, int16_t *dly_buf, int dly_len)
     d9_biquad_set(&f->rv_hp, D9_HP, 150.0f, 0.7071f);
     fx_room_reset(f);
 
-    f->dl_div = 7;
+    f->dl_div = DELAY_1_4;
     f->bpm = 120.0f;
     f->dl_fdbk = 0.35f; f->dl_tone = 0.4f; f->dl_level = 0.8f;
     fx_retime(f);

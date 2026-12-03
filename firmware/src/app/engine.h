@@ -45,8 +45,11 @@ typedef struct {
 
 extern seq_t seq;                      /* the sequencer (its pattern pointer is the project's) */
 enum eMotifAction { MOTIF_LIKE, MOTIF_RETURN, MOTIF_GENERATE, MOTIF_PERFORM, MOTIF_ACTIONS_COUNT };
-enum ePerformAction { PERFORM_NEW, PERFORM_DEVELOP, PERFORM_RETURN, PERFORM_UNDO, PERFORM_REDO, PERFORM_ACTIONS_COUNT };
+enum ePerformAction { PERFORM_NEW, PERFORM_DEVELOP, PERFORM_RETURN, PERFORM_ROTATE, PERFORM_UNDO, PERFORM_REDO, PERFORM_ACTIONS_COUNT };
 int engine_perform_request(enum ePerformAction action, unsigned mask, uint32_t entropy);
+/* Main-loop: rotate selected forward/sixteenth 303 phrases; +1 delays one step.
+ * Uses the existing staged musical undo/publication path, no saved offset field. */
+int engine_phrase_rotate(unsigned mask, int steps);
 int engine_director_pending(void);
 enum eLiveSection { SECTION_INTRO, SECTION_GROOVE, SECTION_BUILD, SECTION_BREAK,
     SECTION_BRIDGE, SECTION_DROP, SECTION_OUTRO, SECTIONS_COUNT };

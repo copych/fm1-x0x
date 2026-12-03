@@ -66,6 +66,11 @@ static inline uint32_t seq_part_mask(int p)
 
 #define NSONG 192
 #define SEQ_CH_OFF 0xFFu
+/* Stored as a byte, not enum layout: zero preserves legacy absolute pitches. */
+enum ePerformanceRoot { PERFORMANCE_ROOT_OFF=0, PERFORMANCE_ROOT_C=1,
+    PERFORMANCE_ROOT_CS, PERFORMANCE_ROOT_D, PERFORMANCE_ROOT_DS, PERFORMANCE_ROOT_E,
+    PERFORMANCE_ROOT_F, PERFORMANCE_ROOT_FS, PERFORMANCE_ROOT_G, PERFORMANCE_ROOT_GS,
+    PERFORMANCE_ROOT_A, PERFORMANCE_ROOT_AS, PERFORMANCE_ROOT_B, PERFORMANCE_ROOTS_COUNT };
 /* a step's chance (the T_PROB lanes): 1-100 = that percentage, PROB_COND + k = the cycle k in the order
  * 1:2 2:2 1:3 2:3 3:3 1:4 ... 8:8 (A:B: on the A-th of every B passes of the part's pattern) */
 #define PROB_COND 101
@@ -140,6 +145,7 @@ typedef struct {
     volatile uint32_t vmute;          /* drum tracks muted on their own (bit k * NDRUM + v): kept apart from
                                        * the part mutes, which the song and HOME set as a whole */
     volatile uint8_t accent_q7;       /* drum velocity of a non-accented hit, of 127 */
+    volatile uint8_t performance_root; /* main writes one byte, read at note events */
     float bpm;                        /* internal tempo (UI writes; read per step) */
     float ext_bpm;                    /* tempo measured from the external clock */
     seq_track_t t[NTRACKS];           /* TRK_DRUM, TRK_BASS0.., TRK_BRK */
@@ -150,7 +156,7 @@ typedef struct {
     volatile uint8_t req_start, req_stop, req_cont; /* transport requests from the UI / MIDI */
     volatile uint8_t req_sync;        /* a tap: back to the quarter's start (seq_sync) */
     uint32_t mut_rng[NBASS];          /* auto-mutate random streams */
-    uint8_t bass_notes_out[NBASS];    /* note echoed on MIDI, for the note off */
+    uint8_t bass_notes_out[NBASS];    /* echoed MIDI note + 1 (1..128); zero = none */
 } seq_t;
 
 void seq_init(seq_t *s, pattern_t *patterns);

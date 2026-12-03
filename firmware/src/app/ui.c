@@ -84,7 +84,7 @@ typedef struct {
 static ui_t ui;
 enum eLiveLayer { LIVE_SOUND, LIVE_EXTRA, LIVE_COMPOSE, LIVE_MIX, LIVE_SEND, LIVE_MASTER, LIVE_LAYERS_COUNT };
 enum eLiveSolo { LIVE_SOLO_NONE, LIVE_SOLO_PART, LIVE_SOLO_INSTRUMENT, LIVE_SOLO_STATES_COUNT };
-enum eLiveMode { LIVE_INSTRUMENT, LIVE_MIXER, LIVE_EFFECTS, LIVE_AUTOMATION, LIVE_DIRECTOR, LIVE_MODES_COUNT };
+enum eLiveMode { LIVE_INSTRUMENT, LIVE_MIXER, LIVE_EFFECTS, LIVE_AUTOMATION, LIVE_DIRECTOR, LIVE_PHRASE, LIVE_GENERATE, LIVE_MODES_COUNT };
 enum eLiveFxView { LIVE_FX_GESTURES, LIVE_FX_DELAY, LIVE_FX_REVERB, LIVE_FX_COMP, LIVE_FX_COMP_DETAIL, LIVE_FX_VIEWS_COUNT };
 enum eLiveMixControl { LIVE_MIX_LEVEL, LIVE_MIX_PAN, LIVE_MIX_REVERB, LIVE_MIX_DELAY, LIVE_MIX_CONTROLS_COUNT };
 static const uint8_t LIVE_MIX_PARAM[LIVE_MIX_CONTROLS_COUNT]={MX_LEVEL,MX_PAN,MX_REV,MX_DLY};
@@ -95,7 +95,7 @@ static struct {
     uint8_t selected, capture_mask, capture_action, solo_kind, solo_target, restore_valid;
     uint8_t capture_pat[LIVE_TARGETS];
     int8_t fx_key, roll_key, held_note;
-    uint8_t note_part, solo_part;
+    uint8_t note_part, solo_part, roll_kit;
     uint32_t solo_mute, solo_vmute, restore_mute, restore_vmute;
 } live;
 static uint8_t any_button;             /* a button has been pressed since power-on (the footer's first line) */
@@ -204,7 +204,7 @@ static void warn(const char *a, const char *b) { say_as(a, b, ANN_NOW | ANN_KEEP
 enum { R_NONE, R_ENG, R_SWING, R_DLEN, R_DRATE, R_BLEN, R_BRATE, R_BDIR, R_BTRANS, R_GEN, R_DGEN, R_BRKSET,
        R_BRKSLOT, R_TEMPO, R_ACCENT, R_CLKOUT, R_NOTEOUT, R_PALETTE, R_KEYLED, R_KEYSOUND, R_AUTOSAVE, R_ACT, R_SBAR, R_SPAT,
        R_SLEN, R_STALLS, R_HDR, R_TAPE, R_MIDICH, R_OUTLOUD, R_SREP, R_BATT, R_USBFULL, R_FREEPLAY, R_CORES, R_CCOUT,
-       R_MIXCH };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
+       R_MIXCH, R_ROOT };   /* R_TAPE: FX's one-knob TAPE (DIGI .. worn tape) */          /* R_HDR: a list's section header (a = its group), never selected */
 typedef struct { uint8_t kind, a, b, c; } pref_t;
 #define PR(k, a, b, c) ((pref_t){(k), (a), (b), (c)})
 #define NONE PR(R_NONE, 0, 0, 0)
@@ -219,6 +219,8 @@ static const char *const RATE_N[] = {"1/16", "1/16T", "1/32", "1/8T"};
 static const char *const DIR_N[] = {"FWD", "REV", "PING", "RND"};
 static const char *const ONOFF_N[] = {"OFF", "ON"};
 static const char *const ROOT_N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+static const char *const PERFORMANCE_ROOT_N[PERFORMANCE_ROOTS_COUNT]={"OFF","C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+static const x0x_param_t PERFORMANCE_ROOT_P={"ROOT",PERFORMANCE_ROOTS_COUNT-1,PERFORMANCE_ROOT_A,PERFORMANCE_ROOT_N};
 static const char *const THEME_N[] = {"GREEN", "AMBER", "CYAN", "RED", "MONO"};
 enum { G_DENS, G_ACC, G_SLIDE, G_OCTS, G_ROOT, G_SCALE, G_BASE, G_MUT, NGEN };
 static const x0x_param_t GEN_P[NGEN] = {
@@ -288,6 +290,7 @@ static const x0x_param_t *pref_desc(pref_t r)
 {
     switch (r.kind) {
     case R_ENG: return engine_param(r.a, r.b, r.c);
+    case R_ROOT: return &PERFORMANCE_ROOT_P;
     case R_GEN: return &GEN_P[r.c % NGEN];
     case R_DGEN: return &DGEN_P[r.c % 2];
     case R_BRKSET: return breaks_param(r.c);
@@ -343,6 +346,7 @@ static int pref_get(pref_t r)
     pattern_t *p = cur_pat();
     switch (r.kind) {
     case R_ENG: return proj.sound.v[r.a][r.b][r.c];
+    case R_ROOT: return proj.set.performance_root;
     case R_SWING: return pat_of(PART_909)->swing;
     case R_DLEN: return pat_of(r.a)->drum[r.a].len - 1;
     case R_DGEN: return engine_drum_value(r.a, r.c);
@@ -358,7 +362,7 @@ static int pref_get(pref_t r)
         case G_ACC: return g->accent;
         case G_SLIDE: return g->slide;
         case G_OCTS: return g->oct_range - 1;
-        case G_ROOT: return g->root;
+        case G_ROOT: return proj.set.performance_root?proj.set.performance_root-1:g->root;
         case G_SCALE: return g->scale;
         case G_BASE: return g->base_oct;
         default: return g->mutate_bars;
@@ -408,6 +412,8 @@ static void pref_set(pref_t r, int v)
     case R_DGEN:
         if (!engine_drum_generate(r.a, seq.ppat[r.a], r.c, (uint32_t)v)) warn("MOTIF BUSY", 0);
         break;
+    case R_ROOT:
+        proj.set.performance_root=(uint8_t)v;seq.performance_root=(uint8_t)v;break;
     case R_ENG:
         proj.sound.v[r.a][r.b][r.c] = (uint8_t)v;
         engine_set(r.a, r.b, r.c, v);
@@ -431,12 +437,16 @@ static void pref_set(pref_t r, int v)
         case G_ACC: g->accent = (uint8_t)v; break;
         case G_SLIDE: g->slide = (uint8_t)v; break;
         case G_OCTS: g->oct_range = (uint8_t)(v + 1); break;
-        case G_ROOT: g->root = (uint8_t)v; break;
+        case G_ROOT:
+            if(proj.set.performance_root) {
+                proj.set.performance_root=(uint8_t)(v+1);seq.performance_root=(uint8_t)(v+1);
+            } else g->root = (uint8_t)v;
+            break;
         case G_SCALE: g->scale = (uint8_t)v; break;
         case G_BASE: g->base_oct = (uint8_t)v; break;
         default: g->mutate_bars = (uint8_t)v; break;
         }
-        if (r.c != G_MUT)                            /* the line stays: the settings are the next NEW / MUTATE's */
+        if (r.c != G_MUT && !(r.c==G_ROOT && proj.set.performance_root)) /* root playback changes need no regeneration */
             ui.gen_stale[r.a] = 1;
         break;
     }
@@ -824,7 +834,6 @@ static enum eLiveLayer live_layer(void)
 {
     if (live.mode==LIVE_MIXER) return LIVE_MIX;
     if (live.mode==LIVE_EFFECTS) return LIVE_MASTER;
-    if (ui.btn & (1u << B_FX)) return LIVE_MASTER;
     if (ui.btn & (1u << B_EDIT)) return LIVE_EXTRA;
     if (live.mode==LIVE_DIRECTOR) return LIVE_COMPOSE;
     if (live.mode==LIVE_AUTOMATION) return LIVE_SOUND;
@@ -857,6 +866,8 @@ static pref_t live_ref(int part, int knob)
     enum eLiveLayer layer = live_layer();
     int t = part < NKIT ? (part ? T_808 : T_909) : T_303;
     int v = part < NKIT ? ui.sel[part] : part - NKIT;
+    if (live.mode==LIVE_PHRASE) return PR(R_NONE,0,0,0);
+    if (live.mode==LIVE_GENERATE) return knob==0?PR(R_ROOT,0,0,0):PR(R_GEN,part-NKIT,0,knob-1);
     if (live.mode==LIVE_DIRECTOR) return knob<2 ? PR(R_DGEN,live.mix_kit,0,knob) : PR(R_NONE,0,0,0);
     if (layer == LIVE_MASTER) {
         if(live.mode==LIVE_EFFECTS && live.fx_view!=LIVE_FX_GESTURES){
@@ -2452,7 +2463,10 @@ static void button_tap(int b)
         if((ui.btn & (1u<<B_SEL)) && ui.overlay!=O_ASK) {
             ui.btn_used|=1u<<B_SEL;
             set_view(ui.view==V_HOME?V_SONG:V_HOME);
-        } else set_view(V_LIVE); /* cancel any overlay; one tap back to performance */
+        } else {
+            set_view(V_LIVE); /* cancel any overlay; one tap to native sound */
+            live.mode=LIVE_INSTRUMENT;live.extra=0;build_pages();
+        }
         return;
     }
     if (ui.overlay == O_ASK) {                        /* a question takes SEL or HOME only */
@@ -2724,11 +2738,11 @@ static void input(void)
         return;
     }
     if (ui.view == V_LIVE && ui.overlay == O_NONE) {
-        if (live.mode!=LIVE_EFFECTS && !(ui.btn & (1u << B_FX))) {live_fx_release();live_roll_release();}
+        if(!seq.playing){live_fx_release();live_roll_release();}
         if ((e = enc(EN_SELECT)) != 0) {
             if(live.mode==LIVE_MIXER && !(ui.btn & (1u<<B_HOME))) live_mix_cycle(e);
-            else if(live.mode==LIVE_EFFECTS && !(ui.btn & (1u<<B_HOME))) {live_fx_release();live_fx_cycle(e);}
-            else {
+            else if(live.mode==LIVE_EFFECTS && !(ui.btn & (1u<<B_HOME))) live_fx_cycle(e);
+            else if(ui.btn & (1u<<B_HOME)) {
                 float bpm = seq.bpm + (float)e;
                 seq.bpm = bpm < 20.0f ? 20.0f : bpm > 275.0f ? 275.0f : bpm; mark_dirty();
                 ui.btn_used|=ui.btn&(1u<<B_HOME);
@@ -2739,7 +2753,8 @@ static void input(void)
             live_select(p < 0 ? 0 : p >= LIVE_TARGETS ? LIVE_TARGETS-1 : p,0);
         }
         if ((e = enc(EN_PRESET)) != 0) {
-            if (live.mode==LIVE_MIXER) live.mix_kit^=1;
+            if (live.mode==LIVE_PHRASE || live.mode==LIVE_GENERATE) { /* no sound edits here */ }
+            else if (live.mode==LIVE_MIXER) live.mix_kit^=1;
             else if (is_drum() && (ui.btn & (1u << B_EDIT))) {
                 ui.btn_used |= 1u << B_EDIT;
                 turn_ref(find_ref(ui.part ? T_808 : T_909,ui.sel[ui.part],"Dist"),e,EN_PRESET);
@@ -4327,6 +4342,14 @@ static void leds(void)
         else if(live.mode==LIVE_DIRECTOR)b|=1u<<B_ARP;
         else b|=1u<<B_EDIT;
         if (seq.playing) b |= 1u << B_PLAY;
+        if(live.mode==LIVE_PHRASE || live.mode==LIVE_GENERATE) {
+            for(i=0;i<LIVE_TARGETS;++i) {
+                if(live.selected&(1u<<i))k|=1u<<BLACK_KEY[i];
+                else if(!part_muted((int)i))d|=1u<<BLACK_KEY[i];
+            }
+            k|=1u<<BLACK_KEY[live.mode==LIVE_PHRASE?4:5];
+            plat_leds(b,k);plat_keys_dim(d);plat_play_red(0);return;
+        }
         if(live.mode!=LIVE_INSTRUMENT) {
             for(i=0;i<LIVE_TARGETS;++i)if(!part_muted((int)i))k|=1u<<BLACK_KEY[i];
             if(live.mode==LIVE_MIXER)for(i=0;i<NDRUM;++i) { if(!track_muted(live.mix_kit,(int)i))k|=1u<<WHITE_KEY[i]; }
@@ -4525,6 +4548,14 @@ static void sp_screen(void)
 {
     char t[28];
     int i, pgi = cur_page();
+    if(ui.view==V_LIVE && live.mode==LIVE_GENERATE) {
+        sp_cat("GENERATE ");sp_cat(PART_N[ui.part]);
+        for(i=0;i<4;++i){sp_cat(i?", ":": ");sp_row(live_ref(ui.part,i));}
+        return;
+    }
+    if(ui.view==V_LIVE && live.mode==LIVE_PHRASE) {
+        sp_cat(PART_N[ui.part]);sp_cat(" PHRASE. K1 OFFSET. ONE STEP PER SIXTEENTH");return;
+    }
     if (part_view()) {
         sp_cat(PART_N[ui.part]);
         if (ui.view == V_GEN)
@@ -4688,6 +4719,7 @@ static uint32_t sp_ctx_sig(void)
     uint32_t h = 2166136261u;
 #define MIXIN(v) (h = (h ^ (uint32_t)(v)) * 16777619u)
     MIXIN(ui.view);
+    if(ui.view==V_LIVE)MIXIN(live.mode);
     MIXIN(ui.part);
     MIXIN(cur_page());
     MIXIN(ui.overlay);

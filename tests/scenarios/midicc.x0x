@@ -89,12 +89,12 @@ expect sound6.0.13 96
 expect sound6.0.10 127
 expect sound4.1.0 127
 expect sound4.0.13 1
-# the master's COMP (17), the delay's TIME (22: 0..12)
+# the master's COMP (17), the delay's TIME (22: 0..8)
 midi B0 11 7F
 midi B0 16 7F
 wait 30
 expect sound6.0.12 127
-expect sound4.0.8 12
+expect sound4.0.8 8
 # the break: Filter (16), Level (17), Pitch (18: 0..24)
 midi B3 10 00
 midi B3 11 40

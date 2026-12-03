@@ -5,7 +5,11 @@ bassline, keep an idea you like, develop it, bring in drums and direct the next
 break or drop. Two independent 303s, 909 and 808 drums, hands-on sound controls
 and performance effects share one LIVE interface.
 
-**Current version: 1.2.1-live12 · experimental.** Hardware validation is pending.
+**Current source/local build: 1.2.1-live14 · experimental.**
+The public browser and installer links below still serve Live12. Live14 is
+available locally at `http://127.0.0.1:8001/emu/` and `/install/` when the local
+server is running. Hardware validation is pending; Live14 functional tests
+have not been run. The controls below describe Live14.
 
 **[Play in your browser](https://copych.github.io/fm1-x0x/emu/)** ·
 **[Install on FM-1](https://copych.github.io/fm1-x0x/install/)** ·
@@ -73,13 +77,13 @@ verified. If the instrument will not start, see the
 
 1. Start with **303 A** selected. Press **OCT+** to generate a phrase, then **PLAY**.
 2. Turn **K1–K4** for cutoff, resonance, envelope modulation and decay.
-3. Tap **ARP** for Director, then **ARP again** to request a related B phrase and
-   drum groove. During playback it arrives at the next segment boundary.
+3. Tap **ARP** for Director, then **white key 10** to request a related B phrase
+   and a groove for the last focused drum kit. During playback it arrives at the next segment boundary.
 4. Press **SEQ** to LIKE selected musical material. Use **OCT−** to develop it;
    **GLO** returns to the capture. **REC** undoes the last musical change.
-5. Tap **LFO** for Mixer. Black keys mute/unmute parts; white keys mute/unmute
+5. Tap **LFO** for Mixer. **HOME + black keys** mute/unmute parts; white keys mute/unmute
    individual drums. **PRESETS** switches the focused 909/808 kit.
-6. Tap **FX**, then hold white keys for momentary effects. Release to return.
+6. Tap **FX**, then hold white keys for momentary effects. Release to return. Held gestures survive LIVE view and part changes.
 
 ## Find your controls
 
@@ -94,13 +98,12 @@ verified. If the instrument will not start, see the
 | **SAVE** | Save the current project |
 
 SELECT also cycles views inside Mixer and FX. **HOME + SELECT** changes tempo
-there; SELECT elsewhere in LIVE changes tempo directly.
+in every LIVE view; SELECT is idle outside Mixer/FX.
 
-The first four **black keys** select **909 / 808 / 303 A / 303 B** outside Mixer;
+The first four **black keys** select **909 / 808 / 303 A / 303 B** and open native sound, including from Mixer;
 hold SEL to select several. On a drum sound screen, **white keys** select the
 instrument named in the heading. In Mixer, those keys operate mutes instead.
-Tap the selected black key again to toggle its native/extra sound controls,
-just like EDIT. The 303 extra controls are Accent, Wave, Drive and Transpose
+Repeating a part key keeps native sound. Use EDIT to switch to extra controls. The 303 extra controls are Accent, Wave, Drive and Transpose
 (−24..+24 semitones on the current pattern). DRIVE 0 is off; 1–63 spans SOFT;
 64–127 spans RAT, with gentle 1:1 amounts at positions 64–68.
 Hold **REC + a musical key** for solo. **HOME + SEL** restores the captured mix.

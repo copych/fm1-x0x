@@ -38,6 +38,7 @@ seq_test() {
 }
 run sequencer seq_test
 run develop sh -c "$CC $W -Ifirmware/src -o $OUT/develop_test tests/host/develop_test.c firmware/src/seq/tb3po.c && $OUT/develop_test"
+run acidgen sh -c "$CC $W -Ifirmware/src -o $OUT/acidgen_test tests/host/acidgen_test.c firmware/src/seq/tb3po.c && $OUT/acidgen_test"
 run motif sh -c "$CC $W -Ifirmware/src -o $OUT/motif_test tests/host/motif_test.c && $OUT/motif_test"
 run drumgen sh -c "$CC $W -Ifirmware/src -o $OUT/drumgen_test tests/host/drumgen_test.c && $OUT/drumgen_test"
 run director sh -c "$CC $W -Ifirmware/src -o $OUT/director_test tests/host/director_test.c firmware/src/seq/tb3po.c && $OUT/director_test"
@@ -55,6 +56,7 @@ run drum-pan sh -c "$CC -O2 -ffp-contract=off -w -Ifirmware/src/dsp -Ifirmware/s
 run dsp-hash sh -c "$CC $W -Ifirmware/src/dsp -Ifirmware/src -Ibuild/gen -o $OUT/dsp_hash_test tests/host/dsp_hash_test.c firmware/src/dsp/bass303.c firmware/src/dsp/drum909.c firmware/src/dsp/drum808.c -lm && $OUT/dsp_hash_test tests/host/dsp_hash.golden"
 run drum808-bank sh -c "$CC $W -Ifirmware/src/dsp -Ifirmware/src -Ibuild/gen -o $OUT/drum808_bank_test tests/host/drum808_bank_test.c && $OUT/drum808_bank_test"
 run stereo sh -c "$CC -O2 -ffp-contract=off -w -Ifirmware/src/dsp -Ifirmware/src -Ibuild/gen -o $OUT/stereo_test tests/host/stereo_test.c firmware/src/dsp/master.c firmware/src/dsp/fxbus.c -lm && $OUT/stereo_test"
+run delay-grid sh -c "$CC $W -Ifirmware/src/dsp -Ifirmware/src -Ibuild/gen -o $OUT/delay_grid_test tests/host/delay_grid_test.c firmware/src/dsp/fxbus.c -lm && $OUT/delay_grid_test"
 run reverb sh -c "$CC $W -Wno-double-promotion -Ifirmware/src/dsp -Ifirmware/src -Ibuild/gen -o $OUT/reverb_test tests/host/reverb_test.c -lm && $OUT/reverb_test"
 run master sh -c "$CC $W -Wno-double-promotion -o $OUT/master_test tests/host/master_test.c firmware/src/dsp/master.c -lm && $OUT/master_test"
 for t in drum909 drum808 bass303 breaks; do
@@ -118,6 +120,7 @@ if command -v emcc >/dev/null 2>&1 && command -v node >/dev/null 2>&1; then   # 
         node tests/host/emu_test.mjs build/emu/x0x.wasm build/host/emu_ref.wav"
     run emu-slots node tests/host/emu_slots_test.mjs build/emu/x0x.wasm build/test_loops/loop1.wav
     run emu-performer node tests/host/emu_performer_test.mjs build/emu/x0x.wasm
+    run emu-root-storage node tests/host/emu_root_storage_test.mjs build/emu/x0x.wasm
     run emu-live-drums node tests/host/emu_live_drums_test.mjs build/emu/x0x.wasm
 fi
 for s in tests/scenarios/*.x0x; do

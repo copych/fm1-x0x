@@ -82,6 +82,7 @@ __attribute__((used, visibility("default"))) uint32_t web_cpu(void) { return cpu
 __attribute__((used, visibility("default"))) uint32_t web_breakbeat(void) { return X0X_BREAKBEAT; }
 /* Observable state for browser regressions; the same real UI/engine are driven. */
 __attribute__((used, visibility("default"))) int web_live_mode(void) { return live.mode; }
+__attribute__((used, visibility("default"))) int web_performance_root(void) { return seq.performance_root; }
 __attribute__((used, visibility("default"))) int web_momentary(int pending) { return engine_momentary_state(pending); }
 __attribute__((used, visibility("default"))) int web_master_value(int i) { return engine_master_value(i); }
 __attribute__((used, visibility("default"))) int web_grid_step(void) { return eng_step[TRK_DRUM]; }
@@ -92,6 +93,12 @@ __attribute__((used, visibility("default"))) float web_chop_phase(void) { return
 __attribute__((used, visibility("default"))) int web_native_sound(int t,int v,int i) { return proj.sound.v[t][v][i]; }
 __attribute__((used, visibility("default"))) int web_drive_position(int part) { return live_drive_value(part); }
 __attribute__((used, visibility("default"))) int web_transpose(int part) { return proj.pat[seq.ppat[part+NKIT]].bass[part].transpose-24; }
+__attribute__((used, visibility("default"))) int web_phrase_step(int bass,int step)
+{
+    if((unsigned)bass>=NBASS || (unsigned)step>=NSTEPS)return -1;
+    const bstep_t *s=&proj.pat[seq.ppat[bass+NKIT]].bass[bass].step[step];
+    return s->note | ((int)s->flags<<8);
+}
 /* Test the storage-completion callback at a stopped boundary, before another
  * render has retired the previously held gesture. No hardware flash is touched. */
 __attribute__((used, visibility("default"))) void web_test_restored(void) { seq.playing=0;app_restored(); }

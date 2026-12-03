@@ -1,6 +1,11 @@
-# Live12 performer interface
+# Live14 local play build
 
-Live12 starts on LIVE: one performance surface with latched sections. Select a
+Live14 includes shared-root generation, phrase offset, the nine-choice delay
+grid and the revised LIVE selection workflow. This is a local play build;
+GitHub Pages still serves Live12 until a separate publication. Functional tests
+have not been run on Live14; earlier Live13 results do not validate this build.
+
+Live14 starts on LIVE: one performance surface with latched sections. Select a
 section, release its button, then use the knobs and musical keys. No pagination.
 All LIVE display text is at least 20 px: labels/status 20, heading 24, values 36.
 The detailed legacy editor keeps its original layout and fonts.
@@ -10,12 +15,210 @@ The detailed legacy editor keeps its original layout and fonts.
 ## Start playing
 
 1. On 303 A, press OCT+ for a phrase, then PLAY.
-2. Tap ARP to select Director. Tap ARP again to coordinate B and the drum kit.
+2. Tap ARP to select Director. Press white key 10 to coordinate B and the last focused drum kit.
 3. First four black keys select 909, 808, 303 A and 303 B. Hold SEL to link parts.
 4. Tap EDIT for the selected instrument, LFO for Mixer, FX for momentary effects,
    ENV for Automation, or ARP for Director. These selections latch.
 
 Key numbers below count white or black keys separately, from the left.
+
+## Current navigation and key map
+
+This section describes **the implemented Live14 mapping**. Selecting a part
+always opens its native sound controls. The autonomous performing Director
+remains future work. Read black and white key numbers separately, starting at the left.
+
+### Screen topology
+
+There are seven LIVE surfaces. HOME goes directly to native SOUND from any
+of them, including classic editing or settings.
+
+| Destination | Direct entry | Repeating that entry |
+| --- | --- | --- |
+| SOUND / EXTRA | EDIT | Toggles SOUND ↔ EXTRA while already on the instrument surface |
+| MIX | LFO | Cycles LEVEL → PAN → REVERB → DELAY → LEVEL |
+| FX | FX | Cycles MOMENT FX → DELAY → REVERB → COMPRESSOR → COMP DETAIL → MOMENT FX |
+| AUTO | ENV | Stays on AUTO; does not start automation |
+| DIRECTOR | ARP | Stays on DIRECTOR; no composition command |
+| PHRASE | Black 5, with a 303 focused | Stays on PHRASE; does not rotate |
+| GENERATE | Black 6, with a 303 focused | Stays on GENERATE; does not generate |
+
+First entry into MIX or FX from another surface opens LEVEL or MOMENT FX,
+respectively. SELECT cycles groups on MIX and FX; elsewhere it is idle.
+HOME + SELECT changes tempo everywhere in LIVE.
+
+Classic editing is a separate branch: hold SEL and tap SEQ for the step editor,
+GLO for settings, or HOME for classic patterns. In classic editing, SEL + HOME
+switches patterns/song. Plain HOME comes back to LIVE. HOME + EDIT is another
+return-to-LIVE shortcut. SAVE's confirmation/storage screens are separate from
+the performance surfaces; HOME returns from them.
+
+### Black keys: focus, linking and mutes
+
+| Black key | Part / direct view |
+| --- | --- |
+| 1 | 909 |
+| 2 | 808 |
+| 3 | 303 A |
+| 4 | 303 B |
+| 5 | PHRASE, only when A/B is focused |
+| 6 | GENERATE, only when A/B is focused |
+| 7–11 | No unmodified LIVE action |
+
+Black 1–4 always select the part and open native SOUND, including from MIX,
+PHRASE and GENERATE. Repeating selection keeps native SOUND: it never toggles
+EXTRA or mutes a part. EDIT is the explicit native/extra switch. Held effects
+and rolls continue until their initiating key is released. Selecting a kit
+updates the target for future drum gestures; an existing roll keeps its kit.
+
+Hold SEL + black 1–4 to add/remove parts from the linked selection. The selection
+cannot become empty. Linking opens native SOUND under the same rules as part selection. A plain SEL tap collapses the linked set to the focused part.
+
+| Modifier + black 1–4 | Action on any LIVE surface |
+| --- | --- |
+| HOME + key | Toggle that track's mute |
+| REC + key | Solo that track; repeat the same combination to clear solo |
+| SEL + key | Change the linked selection |
+
+Black 5/6 view shortcuts do not activate with HOME, REC or SEL held. Kit focus
+also determines which drum kit's snare is used by rolls; it remains the last
+selected drum kit when focusing a 303.
+
+### Knobs, in physical K1 → K4 order
+
+| Surface / group | K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- | --- |
+| 303 SOUND | Cutoff | Resonance | Env mod | Decay |
+| 303 EXTRA | Accent level | Waveform | Drive | Transpose ±24 |
+| Drum SOUND | Tune | Character | Decay | Drive |
+| Drum EXTRA | Instrument level | Pan | Reverb send | Delay send |
+| MIX, any group | 909 | 808 | 303 A | 303 B |
+| MOMENT FX | Master DJ filter | Pump | Delay feedback | Reverb return |
+| DELAY | Division | Feedback | Tone | Return |
+| REVERB | Decay | Tone | Low cut | Return |
+| COMPRESSOR | Amount | Attack | Release | Dry/wet |
+| COMP DETAIL | Threshold | Ratio | Makeup | Pump |
+| AUTO | Destination | Depth | Bars | Shape |
+| DIRECTOR | Drum Weird | Drum Full | Segment bars | Queued section |
+| PHRASE | Rotate by sixteenths | Unassigned | Unassigned | Unassigned |
+| GENERATE | Shared root | Density | Accent amount | Slide amount |
+
+MIX's current group chooses what its four instrument knobs adjust: level, pan,
+reverb send or delay send. Drum CHARACTER resolves to the voice's available
+snappy/attack/tone parameter (or decay if none exists); it is not the same DSP
+parameter for every voice. Unsupported controls show `--`.
+
+ROOT is global to both sequenced 303s. GENERATE's other controls affect selected
+303 configurations; currently they need OCT+ for a new phrase. AUTO targets the
+focused instrument's native control, not the entire linked set. MIX always maps
+all four tracks, regardless of selection. FX is global.
+
+### White keys: current meaning depends on the surface
+
+| Surface | White-key action |
+| --- | --- |
+| 303 SOUND / EXTRA | 1–6 apply Dry, Squelch, Bite, Dub, Thin, Wide sound macros; 7–16 unassigned |
+| Drum SOUND / EXTRA | 1–11 select a drum voice; while stopped, selection also auditions it |
+| MIX | 1–11 toggle drum-voice mutes in the focused kit |
+| Any FX group | Hold 1–12 for the momentary gestures below |
+| AUTO | 1–9 start presets; 11 starts the configured automation; 10 and 12–16 stop all preset automation |
+| DIRECTOR | 1–7 queue sections; 8/9 shrink/extend by one bar; 10 requests ensemble coordination |
+| PHRASE / GENERATE | No unmodified white-key action |
+
+The 303 SOUND macros actually change sound/send settings; they do not play
+keyboard notes. LIKE does not capture those sound changes. Manual note playing
+is in the classic editor, outside this LIVE mapping.
+
+Drum voice order differs between kits:
+
+| White key | 909 | 808 |
+| --- | --- | --- |
+| 1 | Kick (BD) | Kick (BD) |
+| 2 | Snare (SD) | Snare (SD) |
+| 3 | Low tom | Low tom/conga |
+| 4 | Mid tom | Mid tom/conga |
+| 5 | High tom | High tom/conga |
+| 6 | Rimshot | Rimshot/claves |
+| 7 | Clap | Clap/maracas |
+| 8 | Closed hat | Cowbell |
+| 9 | Open hat | Cymbal |
+| 10 | Crash | Open hat |
+| 11 | Ride | Closed hat |
+
+In drum SOUND/EXTRA, HOME + white 1–11 toggles a voice mute; REC + white solos
+that voice (repeat to clear). In MIX, white keys already mute voices. On every LIVE surface, including with
+a 303 focused, HOME + white toggles a voice mute and REC + white solos a voice
+in the last focused kit. These modifiers take precedence over local actions
+and FX; they do not start ramps or queue sections.
+
+### FX, AUTO and DIRECTOR key details
+
+| FX white key, held | Gesture |
+| --- | --- |
+| 1 / 2 | Low-pass / high-pass |
+| 3 / 4 | Pump / drive |
+| 5 / 6 | Tape stop / chopper |
+| 7 / 8 / 9 | Audio repeat 1/8 / 1/16 / 1/32 |
+| 10 / 11 / 12 | Focused kit's snare roll 1/8 / 1/16 / 1/32 |
+
+These keys work on every FX group, not just MOMENT FX. One regular effect and one
+roll may coexist. Knob turns, LIVE view changes and part selection preserve held effects/rolls.
+Key release or transport stop releases them. Leaving LIVE for classic editing
+also releases them. FX requires playback and the normal 909 clock reference;
+rolls additionally require internal clock. Holding FX temporarily routes white keys to gestures from any LIVE surface,
+including MIX/AUTO/DIRECTOR. The four knobs still follow the visible view.
+HOME/REC + white keys take their drum mute/solo meaning
+before FX gestures; use unmodified white keys for effects and rolls.
+
+| AUTO white keys | Action |
+| --- | --- |
+| 1 / 2 / 3 | Modulate at depth 16 / 32 / 48 |
+| 4 / 5 / 6 | Repeating grow at depth 16 / 32 / 48 |
+| 7 / 8 / 9 | Repeating fall at depth 16 / 32 / 48 |
+| 11 | Start current destination/depth/bars/shape |
+| 10, 12–16 | Stop all preset automation and restore manual values |
+
+AUTO runs only after a key action. It follows the current section phase; changing
+views does not stop it. A manual sound-knob move takes over that parameter.
+
+| DIRECTOR white key | Action |
+| --- | --- |
+| 1–7 | INTRO, GROOVE, BUILD, BREAK, BRIDGE, DROP, OUTRO |
+| 8 / 9 | Shorten / extend current segment by one bar |
+| 10 | Coordinate B and the last focused drum kit around A |
+
+Sections are queued for a segment boundary; they do not switch immediately.
+Choosing the pending section again cancels it. The currently implemented
+Director does not yet run continuous automatic ramps, breaks or evolving rolls.
+Coordination and Weird/Full use the same last focused kit. ARP only opens
+Director; white key 10 requests coordination.
+
+### Musical actions and remaining controls
+
+| Control | Current LIVE action |
+| --- | --- |
+| PLAY | Start/stop |
+| OCT+ | Discover new material for selected parts |
+| OCT− | Develop selected basslines / vary selected drums |
+| SEQ | LIKE selected musical phrases/configurations |
+| GLO | RETURN selected captures |
+| REC tap | Cancel queued coordination; otherwise clear solo; otherwise musical undo |
+| REC + OCT+ | Musical redo |
+| HOME + PLAY | Musical redo |
+| ENV + OCT+ | Alternative LIKE |
+| LFO + OCT− | Alternative RETURN |
+| HOME + SEL | Restore the mix captured before the first manual mute, or clear mutes if no capture |
+| SAVE | Save project; saving during playback waits for stop |
+| ALGORITHM dial | Select a part and open native SOUND |
+| PRESETS dial | Select drum voice, or 303 waveform; on MIX, switch focused drum kit |
+| EDIT + PRESETS | Drum distortion type |
+| PRESETS on PHRASE/GENERATE | No action |
+| MASTER | Output level |
+
+Musical undo and LIKE do not restore synth sound/mix changes. Captures, undo,
+manual mutes and preset automation are session state; SAVE is persistent project
+storage. No controls in this document imply that the proposed flat remapping or
+automatic takeover/hand-back workflow has already been implemented.
 
 ## Instrument
 
@@ -24,8 +227,8 @@ Continuous instrument controls use sliders in K1–K4 order; numbers are
 right-aligned. Named choices such as waveform remain text.
 Tap EDIT again for accent, waveform, combined drive and transpose; again returns to the
 native controls. Independent patches and levels remain independent.
-Tapping the selected part's black key repeats the EDIT action. In Mixer, black
-keys retain their mute function. Transpose is −24..+24 semitones on the current
+A part's black key always opens native controls, including on repeated presses
+and from Mixer. Hold HOME with that key to mute the part. Transpose is −24..+24 semitones on the current
 303 pattern; linked selection adjusts both, without rewriting notes.
 
 DRIVE 0 is off, 1–63 spans SOFT 1–127, and 64–127 spans RAT 1–127.
@@ -45,13 +248,13 @@ instrument or the focused 303 waveform.
 
 Tap LFO for Mixer Level. Further LFO taps cycle Level, Pan, Reverb and Delay,
 then wrap to Level. SELECT cycles these views in either direction. HOME + SELECT
-changes tempo in Mixer; SELECT elsewhere in LIVE remains tempo.
+changes tempo in every LIVE view; SELECT is idle outside Mixer/FX.
 
 Each view contains four sliders, left-to-right: K1=909, K2=808,
 K3=303 A, K4=303 B. Pan sliders are horizontal with a center mark; other mixer
 sliders are vertical. M indicates a muted part.
-Black keys 1–4 directly toggle parts; white keys 1–11 toggle instruments in the
-focused kit. PRESETS switches that kit between 909 and 808.
+HOME + black keys 1–4 toggle parts; white keys 1–11 toggle instruments in the
+focused kit. Unmodified black keys open the corresponding native SOUND view. PRESETS switches that kit between 909 and 808.
 
 Hold REC and press a black or white key for solo. Repeat to clear; REC tap while
 soloing restores the prior mix. HOME + SEL restores the mix captured before the
@@ -59,6 +262,89 @@ first manual mute. Manual mutes have priority over Director decisions.
 
 Per-drum instrument pan/sends are available on its EDIT extra controls; select
 that drum with a white key first. Part pan/sends are the Mixer cycles above.
+
+## Phrase offset
+
+Select 303 A or B, then press the **fifth black key** to open PHRASE directly.
+Turn **K1** to move the entire bassline against the fixed beat grid: clockwise
+moves it later, counterclockwise earlier, one sixteenth per encoder step.
+Notes, rests, ties, accents and slides move together and wrap around the active
+phrase length. K2–K4 and the white keys do not edit anything in this view.
+
+The display shows pitch height, rests as gaps, bright accents, slide connections,
+beat divisions and the running playhead. It shows the whole active phrase without
+pages. The step positions themselves are changed; there is no separate offset
+value to reset when loading a project.
+
+The first implementation requires forward playback at sixteenth-note rate, with
+automatic pattern mutation off. Select A/B (or link them with SEL + part keys),
+then press black 5 to enter PHRASE. Part selection always returns to native SOUND.
+Only selected 303s rotate.
+HOME or EDIT returns to sound. LIKE captures the placed riff; RETURN and musical
+undo/redo use the same existing musical-memory system. SAVE keeps the resulting
+step positions in the project. Reversing the rotation restores the original order.
+
+Opening this screen does not generate or alter any material. The autonomous
+Director redesign remains subsequent work.
+
+![Phrase offset](img/performer/phrase.png)
+
+## Live generation and shared root
+
+On either 303, the **sixth black key** opens GENERATE directly:
+
+| K1 | K2 | K3 | K4 |
+| --- | --- | --- | --- |
+| Shared ROOT | Density | Accent amount | Slide amount |
+
+ROOT affects both sequenced 303s at their next note events, without regenerating
+or rewriting their phrases. Each phrase's generator root anchors its stored
+pitches; octave/register and per-pattern transpose remain independent. Existing
+held/tied notes finish under the normal gate rules; root changes do not force a
+retrigger. Incoming live MIDI notes keep their incoming pitches. New projects
+start in A; older projects load with ROOT OFF to preserve their original absolute
+pitches until a root is explicitly selected. SAVE retains the shared root.
+LIKE/RETURN and musical undo retain phrases while the current root stays in use.
+
+The other three controls configure the next discovery; turning them alone does
+not replace the playing phrase. OCT+ explicitly generates new material and OCT−
+develops the existing phrase. The live generator uses beat-weighted rhythm,
+root/fifth-heavy pitches, short motif recurrence and independent accent/slide
+decisions, inspired by AcidBox. B uses A's root/scale vocabulary and leaves space
+around A's off-beat attacks. With only B selected, A stays intact; automatic
+mutation on that lead must be off. The classic TB-3PO generator remains available
+in classic editing. This is an adaptation, not an identical AcidBox port.
+
+### Note density and articulation
+
+Density controls only the number of notes, independently of Accent and Slide:
+
+| Setting | Meaning |
+| --- | --- |
+| Density 0 | One root note; Accent and Slide retain their independent meanings |
+| Increasing Density | More note positions, from one note to the full phrase |
+| Density 100 | All active phrase positions available; B's spacing preference cannot remove them |
+| Accent 0 / 100 | No accents / every present note accented |
+| Slide 0 / 100 | No slides / slide every present note that has an active following note |
+
+Accent and Slide specify percentages of present notes, rounded down to whole
+events. Slide count is capped by opportunities with an active following note;
+it never creates notes or slides into rests. Accent and Slide can coexist.
+Turning either does not change the
+generated pitches or note positions. With a fixed seed, increasing Density adds
+positions rather than replacing the motif; the explicit OCT+ discovery action
+still chooses a new seed, as before.
+
+All three settings apply **only on the next generation**. They do not reshape
+the currently playing phrase. No drum generation changes accompany this update.
+
+Dense drum generation now offers seeded electro pickups, ending fills and
+call/response percussion. Straight/fullness landmarks through 75 stay unchanged,
+including four-on-the-floor with sixteenth hats. These are generated patterns;
+automatic changing sections, evolving rolls and continuous Director ramps are
+the next stage, not active features of this source pass.
+
+![Generation and shared root](img/performer/generation.png)
 
 ## Automation
 
@@ -109,8 +395,8 @@ segment length; knob 4 queues the next section. Musical keys provide direct acce
 | 8 / 9 | Shrink / extend the current segment by one bar |
 | 10 | Coordinate B and drums around the established A phrase |
 
-Tap ARP again while Director is selected for the same coordination action, or
-to cancel a pending coordination plan. Choosing an already pending section
+Repeated ARP only keeps Director open. White key 10 requests coordination;
+REC cancels a pending coordination plan. Choosing an already pending section
 cancels that section choice; another choice replaces it.
 
 Segments start at four bars and can be adjusted from the current bar through
@@ -146,6 +432,12 @@ Hold a white key in any FX view; release it to return to the live signal.
 | Compressor | Amount | Attack | Release | Dry/wet mix |
 | Comp Detail | Threshold | Ratio | Makeup | Kick pump |
 
+TIME selects **1/32, 1/16, 1/4,
+3/8, 1/2, 5/8, 6/8, 7/8, 1/1**, in that order. Fractions refer to a whole note.
+Existing saved divisions are mapped to the nearest new choice when loaded.
+The existing memory limit still applies: a requested delay longer than the
+buffer is halved repeatedly until it fits, preserving a tempo-related interval.
+
 Compressor Amount is a macro that changes threshold, ratio and makeup together;
 use Comp Detail for individual adjustments afterward.
 
@@ -173,8 +465,8 @@ also remain on the full mix.
 
 One regular momentary effect and one snare roll can run together. Hold a roll
 key while turning K1 filter, or hold a low/high-pass key as well. Releasing one
-does not stop the other. Turning a knob releases the regular held effect;
-K1 takes over the audible filter position while the roll continues.
+does not stop the other. Knob turns and part selection preserve held effects
+and rolls. K1 takes over the audible filter position while the roll continues.
 
 Rolls use the last focused 909/808 kit's current snare sound. The heading names
 the kit while rolling. They temporarily audition the snare even if its pattern
@@ -183,7 +475,8 @@ are not changed. Normal sequenced snare hits are suppressed during the roll to
 avoid doubled hits. Release stops retriggering and lets the last snare decay.
 Roll fronts follow the grid (eighth rolls start on alternate sixteenths); 1/32
 adds a hit midway through each actual step interval, including swing.
-Rolls currently require internal clock; stop or leaving FX cancels them.
+Rolls require internal clock; key release, transport stop or leaving LIVE cancels
+them. Changing LIVE views does not cancel them or retarget an existing roll.
 
 Repeats capture the real stereo sound after the master processing. Audio capture
 holds 16384 frames (about 371 ms at 44.1 kHz); very slow repeat lengths are capped
@@ -194,8 +487,9 @@ repeats a complete open/closed cycle every sixteenth note while held.
 
 To fit the capture ring without consuming the reserve, 32768 samples were
 reassigned from delay memory. The delay buffer is now 55432 samples (about
-1.26 seconds instead of 2 seconds); longer delay requests clamp to available
-memory. Shared delay/reverb and their natural tails remain independent of the
+1.26 seconds instead of 2 seconds); longer requested durations are halved
+repeatedly until they fit. Shared
+delay/reverb and their natural tails remain independent of the
 short performance capture. Breakbeat playback remains disabled.
 
 ## Musical memory and saving

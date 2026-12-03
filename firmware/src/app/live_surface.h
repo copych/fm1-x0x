@@ -195,6 +195,45 @@ static void draw_live_auto(int offset)
         }
     }
 }
+static void draw_live_phrase(int offset)
+{
+    const bpart_t *bp=&cur_pat()->bass[bidx()];
+    int n=bp->len,i,lo=127,hi=0,ph=seq.playing?eng_step[TRK_BASS0+bidx()]:-1;
+    char num[12];
+    live_text(6,74,228,&FONT_P20,"K1 OFFSET   <  >",C_WHITE,offset);
+    if(n<1 || n>NSTEPS) {live_text(6,140,228,&FONT_P20,"INVALID LENGTH",C_AMB,offset);return;}
+    for(i=0;i<n;++i)if(bstep_gate(&bp->step[i])!=G_REST) {
+        int note=held_note_of(bp,i);
+        if(note<lo)lo=note;
+        if(note>hi)hi=note;
+    }
+    if(hi<lo){lo=36;hi=48;}
+    if(hi==lo){--lo;++hi;}
+    for(i=0;i<=n;++i) {
+        int x=6+i*228/n;
+        cv_rect(x,119-offset,1,65,(i%4)==0?C_GRAY:C_LINE);
+        /* Beat numbers at ordinary lengths; bar numbers for longer phrases. */
+        if(i<n && i%(n>32?16:n>16?8:4)==0) {
+            put_i(num,1+i/(n>32?16:4));
+            live_text(x+2,97,24,&FONT_P20,num,C_GRAY,offset);
+        }
+    }
+    cv_rect(6,183-offset,228,1,C_LINE);
+    for(i=0;i<n;++i) {
+        const bstep_t *s=&bp->step[i];
+        int x=6+i*228/n,x2=6+(i+1)*228/n,w=x2-x-1,gate=bstep_gate(s),y;
+        if(gate==G_REST)continue;
+        y=174-(held_note_of(bp,i)-lo)*47/(hi-lo);
+        cv_rect(x+1,y-offset,w>0?w:1,gate==G_TIE?1:(s->flags&BS_ACCENT)?5:3,
+            (s->flags&BS_ACCENT)?C_WHITE:part_col());
+        if((s->flags&BS_SLIDE) && i+1<n && bstep_gate(&bp->step[i+1])!=G_REST) {
+            int ny=174-(held_note_of(bp,i+1)-lo)*47/(hi-lo);
+            cv_line(x+1,y+1-offset,x2+1,ny+1-offset,part_col());
+        }
+    }
+    if(ph>=0 && ph<n)cv_rect(6+ph*228/n,119-offset,2,65,C_AMB);
+    live_text(6,188,228,&FONT_P20,bp->rate!=RATE_16 || bp->dir!=DIR_FWD?"USE FWD / 1/16":"1 STEP = 1/16",C_GRAY,offset);
+}
 static void draw_live_surface(void)
 {
     int band,k,section=engine_section_value(0),pending=engine_section_value(1),bar=engine_section_value(2);
@@ -205,7 +244,9 @@ static void draw_live_surface(void)
         (live.fx_view==LIVE_FX_DELAY?"DELAY":live.fx_view==LIVE_FX_REVERB?"REVERB":
         live.fx_view==LIVE_FX_COMP?"COMPRESSOR":live.fx_view==LIVE_FX_COMP_DETAIL?"COMP DETAIL":"MOMENT FX"):
         live.mode==LIVE_AUTOMATION?(ui.part==PART_303A?"AUTO A":ui.part==PART_303B?"AUTO B":ui.part?"AUTO 808":"AUTO 909"):
-        live.mode==LIVE_DIRECTOR?"DIRECTOR":PART_N[ui.part];
+        live.mode==LIVE_GENERATE?(ui.part==PART_303A?"GENERATE A":"GENERATE B"):
+        live.mode==LIVE_DIRECTOR?"DIRECTOR":live.mode==LIVE_PHRASE?
+        (ui.part==PART_303A?"303 A PHRASE":"303 B PHRASE"):PART_N[ui.part];
     if(live.mode==LIVE_EFFECTS && live.fx_view==LIVE_FX_GESTURES && live.fx_key>=0)title=LIVE_FX_NAME[live.fx_key];
     if(live.mode==LIVE_INSTRUMENT && is_drum()) {
         const char *voice=engine_voice_name(ui.part?T_808:T_909,ui.sel[ui.part]);
@@ -228,15 +269,17 @@ static void draw_live_surface(void)
             int w=228/length; if(w<2)w=2;
             cv_rect(6+k*w,27-offset,w-2,3,k==bar-1?C_WHITE:k<bar-1?C_HI:C_LINE);
         }
-        live_text(6,39,156,&FONT_P24,title,part_col(),offset);
+        live_text(6,39,live.mode==LIVE_PHRASE?228:156,&FONT_P24,title,part_col(),offset);
         if(live.mode==LIVE_INSTRUMENT && live.extra) live_text(160,43,76,&FONT_P20,"EXTRA",C_GRAY,offset);
         if(live.mode==LIVE_MIXER) {
             live_text(180,43,56,&FONT_P20,live.mix_kit?"808":"909",C_GRAY,offset);
             draw_live_mix(offset);
         } else if(live.mode==LIVE_EFFECTS) {
-            live_text(164,43,72,&FONT_P20,live.roll_key>=0?(live.mix_kit?"808 SD":"909 SD"):
+            live_text(164,43,72,&FONT_P20,live.roll_key>=0?(live.roll_kit?"808 SD":"909 SD"):
                 "GLOBAL",C_GRAY,offset);
             draw_live_fx(offset);
+        } else if(live.mode==LIVE_PHRASE) {
+            draw_live_phrase(offset);
         } else if(live.mode==LIVE_INSTRUMENT) {
             draw_live_device(offset);
         } else if(live.mode==LIVE_AUTOMATION) {
@@ -246,6 +289,7 @@ static void draw_live_surface(void)
             pref_t r=live_ref(ui.part,k);
             const x0x_param_t *d=pref_desc(r);
             const char *label=d?d->name:"--";
+            if(live.mode==LIVE_GENERATE && k==2)label="ACC";
             if(live.mode==LIVE_DIRECTOR && k>=2) {
                 static const char *const short_section[SECTIONS_COUNT]={"INTRO","GRVE","BUILD","BREAK","BRDG","DROP","OUTRO"};
                 label=k==2?"BARS":"NEXT";
@@ -258,7 +302,7 @@ static void draw_live_surface(void)
             }
             { char l[28]; int n=0; while(label[n] && n<27) { l[n]=label[n]>='a'&&label[n]<='z'?label[n]-32:label[n]; ++n; } l[n]=0;
                 live_text(x,y,54,&FONT_P20,l,C_GRAY,offset); }
-            if(live.mode==LIVE_DIRECTOR && k<2 && d){
+            if(((live.mode==LIVE_DIRECTOR && k<2) || (live.mode==LIVE_GENERATE && k>0)) && d){
                 int raw=pref_get(r),maximum=d->max,sy;
                 if(raw<0)raw=0;
                 if(raw>maximum)raw=maximum;
@@ -267,7 +311,8 @@ static void draw_live_surface(void)
                 cv_rect(x+24,sy-offset,6,171-sy,part_col());
                 cv_rect(x+15,sy-2-offset,24,4,C_WHITE);
             }
-            live_value_right(x,174,54,k==3?&FONT_P20:&FONT_P36,num,C_WHITE,offset);
+            live_value_right(x,174,54,(live.mode==LIVE_DIRECTOR && k==3) ||
+                (live.mode==LIVE_GENERATE && k==0 && !pref_get(r))?&FONT_P20:&FONT_P36,num,C_WHITE,offset);
         }
         cv_rect(6,212-offset,228,1,C_LINE);
         if((int32_t)(ui.msg_until-plat_ms())>0) live_text(6,216,228,&FONT_P20,ui.msg,C_AMB,offset);
@@ -291,7 +336,9 @@ static void draw_live_surface(void)
         else {
             int p; static const char *const shortname[4]={"9","8","A","B"};
             for(p=0;p<LIVE_TARGETS;++p)live_text(6+p*23,216,21,&FONT_P20,shortname[p],part_muted(p)?C_DIM:PART_COL[p],offset);
-            live_text(116,216,120,&FONT_P20,pending>=0?LIVE_SECTIONS[pending]:seq.playing?"PLAY":"STOP",C_HI,offset);
+            live_text(116,216,120,&FONT_P20,pending>=0?LIVE_SECTIONS[pending]:
+                live.roll_key>=0?(live.roll_kit?"808 ROLL":"909 ROLL"):
+                live.fx_key>=0?"FX HELD":seq.playing?"PLAY":"STOP",C_HI,offset);
         }
         cv_commit(band,0,(uint32_t)offset);
     }

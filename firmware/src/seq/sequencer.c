@@ -148,7 +148,7 @@ static void bass_release(seq_t *s, int b, const seq_sink_t *o)
         tr->sounding = 0;
         if (s->send_notes && s->bass_notes_out[b]) {
             if (s->ch[TRK_BASS0 + b] != SEQ_CH_OFF)    /* (switched OFF while it sounded: 0x80 | 0xFF is a reset) */
-                midi(o, (uint8_t)(0x80 | s->ch[TRK_BASS0 + b]), s->bass_notes_out[b], 0);
+                midi(o, (uint8_t)(0x80 | s->ch[TRK_BASS0 + b]), (uint8_t)(s->bass_notes_out[b]-1u), 0);
             s->bass_notes_out[b] = 0;
         }
     }
@@ -190,6 +190,12 @@ static void fire_bass(seq_t *s, int b, int p, uint32_t step_q8, uint32_t carry, 
         return;
     }
     note = st->note + (int)bp->transpose - 24;
+    {
+        unsigned root=s->performance_root;
+        /* The generator root anchors this phrase; its stored steps stay intact. */
+        if(root>PERFORMANCE_ROOT_OFF && root<PERFORMANCE_ROOTS_COUNT)
+            note+=(int)root-1-(bp->gen.root<12?bp->gen.root:9);
+    }
     note = note < 0 ? 0 : note > 127 ? 127 : note;
     if (gate == G_NOTE || !tr->sounding) {
         int slide = tr->sounding && prev_slide;
@@ -197,9 +203,9 @@ static void fire_bass(seq_t *s, int b, int p, uint32_t step_q8, uint32_t carry, 
         if (s->send_notes && s->ch[TRK_BASS0 + b] != SEQ_CH_OFF) {
             uint8_t old = s->bass_notes_out[b];
             midi(o, (uint8_t)(0x90 | s->ch[TRK_BASS0 + b]), (uint8_t)note, (st->flags & BS_ACCENT) ? 127 : 90);
-            if (old && old != note)
-                midi(o, (uint8_t)(0x80 | s->ch[TRK_BASS0 + b]), old, 0);   /* legato: the new note first */
-            s->bass_notes_out[b] = (uint8_t)note;
+            if (old && old != note+1)
+                midi(o, (uint8_t)(0x80 | s->ch[TRK_BASS0 + b]), (uint8_t)(old-1u), 0);   /* legato: the new note first */
+            s->bass_notes_out[b] = (uint8_t)(note+1);
         }
         tr->sounding = 1;
     }

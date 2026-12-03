@@ -48,6 +48,7 @@ void project_defaults(void)
     proj.set.accent_q7 = 88;
     proj.set.stereo = PROJ_STEREO;
     proj.set.snd_rev = PROJ_SND_REV;
+    proj.set.performance_root = PERFORMANCE_ROOT_A;
     engine_sound_defaults(&proj.sound);
     arrange_defaults();
     /* the 303 lines start empty, like the drums: OCT+ on TB-3PO (or keyboard mode) writes one */
@@ -135,6 +136,8 @@ static int load_settings(settings_t *dst)
         return -1;
     for (i = 0; i + 4u < (uint32_t)n; i++)
         ((uint8_t *)dst)[i] = io_buf[4u + i];
+    if((uint32_t)n<4u+__builtin_offsetof(settings_t,snd_rev)+1u)
+        dst->snd_rev=0; /* ancient short settings have no revision byte */
     if ((uint32_t)n == sizeof *dst + 4u) {           /* exactly what a save of these settings writes */
         stored_known[OBJ_SET] = 1;
         stored_hash[OBJ_SET] = hash_of(io_buf, (uint32_t)n);
@@ -425,6 +428,29 @@ static void sound_bd_sends(int t, int pan)            /* (rev 3: the 909's at 8;
     }
 }
 
+/* Delay selection IDs changed in sound rev 7. Map old musical lengths to the
+ * nearest remaining choice, including recorded/p-locked delay-time values. */
+static uint8_t delay_grid_rev7(uint8_t value)
+{
+    static const uint8_t nearest[13]={
+        DELAY_1_32, DELAY_1_32, DELAY_1_16, DELAY_1_16, DELAY_1_16,
+        DELAY_1_16, DELAY_1_4, DELAY_1_4, DELAY_1_4, DELAY_3_8,
+        DELAY_3_8, DELAY_1_2, DELAY_6_8
+    };
+    return nearest[value<13?value:12];
+}
+static void sound_delay_grid(void)
+{
+    int i,s;
+    uint8_t *time=&proj.sound.v[T_FX][FX_VOICE(FX_DL_TIME)][FX_INDEX(FX_DL_TIME)];
+    *time=delay_grid_rev7(*time);
+    for(i=0;i<NLANE;++i) {
+        lane_t *l=&proj.arr.lane[i];
+        if(l->used && l->t==T_FX && l->v==FX_VOICE(FX_DL_TIME) && l->i==FX_INDEX(FX_DL_TIME))
+            for(s=0;s<NSTEPS;++s)if(l->val[s]!=MOT_NONE)l->val[s]=delay_grid_rev7(l->val[s]);
+    }
+}
+
 static void patterns_defaults(void)
 {
     int i;
@@ -508,6 +534,11 @@ int project_load(void)
     if (sound_ok && proj.set.snd_rev < 6)             /* before PING WIDTH: PING-PONG on is full width, off 0 */
         proj.sound.v[T_FX][FX_VOICE(FX_DL_WIDTH)][FX_INDEX(FX_DL_WIDTH)] =
             proj.sound.v[T_FX][0][FX_DL_PING] ? 127 : 0;
+    if (sound_ok && proj.set.snd_rev < 7)
+        sound_delay_grid();
+    /* Old brightness bytes are not pitch data. Preserve legacy sound on load. */
+    if (proj.set.snd_rev < 8 || proj.set.performance_root >= PERFORMANCE_ROOTS_COUNT)
+        proj.set.performance_root = PERFORMANCE_ROOT_OFF;
     proj.set.snd_rev = PROJ_SND_REV;
     return bad ? -1 : 0;
 }
@@ -518,6 +549,7 @@ void project_apply_io(void)
     int p;
     seq.send_clock = proj.set.clk_out;
     seq.send_notes = proj.set.notes_out;
+    seq.performance_root = proj.set.performance_root;
     for (p = 0; p < 5; p++) {
         int v = proj.set.midi_ch[p];
         seq.ch[p] = (uint8_t)(!v ? DEF[p] : v > 16 ? SEQ_CH_OFF : v - 1);

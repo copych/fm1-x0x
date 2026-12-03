@@ -31,6 +31,35 @@ int main(void)
     assert(!memcmp(&dest, &original, sizeof original));
     motif_like(&m, 0, &b); /* explicit LIKE replaces only A */
     assert(motif_return(&m, 0, &dest) && dest.len == 7);
+    /* Offset is a permutation of complete steps, including rests/ties and
+     * accent/slide flags. Verify every length, both directions and wrapping. */
+    {
+        int n,shift,j;
+        bpart_t expected;
+        for(n=1;n<=NSTEPS;++n)for(shift=-NSTEPS;shift<=NSTEPS;++shift) {
+            bpart_t rotated=original;
+            expected=original;
+            rotated.len=expected.len=(uint8_t)n;
+            for(j=0;j<n;++j) {
+                int to=(j+shift)%n;
+                if(to<0)to+=n;
+                expected.step[to]=original.step[j];
+            }
+            motif_rotate(&rotated,shift);
+            assert(!memcmp(&rotated,&expected,sizeof rotated));
+            motif_like(&m,0,&rotated);
+            dest=original;
+            assert(motif_return(&m,0,&dest));
+            assert(!memcmp(&dest,&expected,sizeof dest));
+            motif_rotate(&rotated,-shift);
+            expected=original;expected.len=(uint8_t)n;
+            assert(!memcmp(&rotated,&expected,sizeof rotated));
+        }
+        dest=original;dest.len=0;expected=dest;motif_rotate(&dest,1);
+        assert(!memcmp(&dest,&expected,sizeof dest));
+        dest.len=NSTEPS+1;expected=dest;motif_rotate(&dest,-1);
+        assert(!memcmp(&dest,&expected,sizeof dest));
+    }
     puts("motif: empty, independent captures, complete phrase, replace and repeated return OK");
     return 0;
 }

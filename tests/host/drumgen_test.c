@@ -67,6 +67,16 @@ int main(void)
         }
     }
     assert(moved > 1000);
+    {
+        dpart_t a={0},b={0};drumgen_cfg_t ga={1,0,100},gb={2,0,100};
+        int varied=0;
+        drumgen_generate(&a,0,&ga);
+        for(gb.seed=2;gb.seed<65;++gb.seed) {
+            drumgen_generate(&b,0,&gb);
+            varied|=memcmp(a.hit,b.hit,sizeof a.hit)!=0;
+        }
+        assert(varied); /* dense straight families must not collapse to one kit pattern */
+    }
     puts("drumgen: deterministic, nested density, independent placement, exact standards, all voices, bounds, kit routing OK");
     return 0;
 }

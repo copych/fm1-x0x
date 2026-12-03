@@ -284,7 +284,7 @@ static void fx_cases(void)
             snprintf(lab, sizeof lab, "DLY %s=%d", fxbus_param(i)->name, pots[k]);
             run_case(lab, &rs, 1, 127, s, 2, 1, NLEN * 2);
         }
-    for (int k = 0; k <= 12; ++k) {
+    for (int k = 0; k <= fxbus_param(FX_DL_TIME)->max; ++k) {
         const set_t s[2] = { { 0, DR_SD, pidx(DR_SD, "Dly"), 127 }, { 1, 0, FX_DL_TIME, k } };
         snprintf(lab, sizeof lab, "DLY time=%s", fxbus_param(FX_DL_TIME)->names[k]);
         run_case(lab, &sd, 1, 127, s, 2, 1, NLEN * 2);

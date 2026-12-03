@@ -774,8 +774,52 @@ static void test_tb3po_matches_reference(void)
 }
 #endif
 
+static void test_performance_root(void)
+{
+    bpart_t before[NBASS];
+    int root,b,i;
+    puts("shared root: playback transpose without pattern edits");
+    for(root=PERFORMANCE_ROOT_OFF;root<PERFORMANCE_ROOTS_COUNT;++root) {
+        reset();S.send_notes=1;S.performance_root=(uint8_t)root;
+        P[0].bass[0].gen.root=9;P[0].bass[1].gen.root=0;
+        P[0].bass[0].step[0]=(bstep_t){33,G_NOTE|BS_ACCENT};
+        P[0].bass[1].step[0]=(bstep_t){36,G_NOTE};
+        memcpy(before,P[0].bass,sizeof before);
+        seq_start(&S);run(1);
+        for(b=0;b<NBASS;++b) {
+            int expected=before[b].step[0].note+(root?root-1-before[b].gen.root:0),found=0;
+            for(i=0;i<nev;++i)if(evs[i].kind==E_ON && evs[i].a==b) {
+                CHECK(evs[i].b==expected,"root %d bass %d pitch %d expected %d",root,b,evs[i].b,expected);found=1;
+            }
+            CHECK(found,"root note event missing");
+            CHECK(S.bass_notes_out[b]==expected+1,"MIDI tracks the same rooted pitch including note zero");
+        }
+        CHECK(!memcmp(before,P[0].bass,sizeof before),"root must not edit phrase/config");
+        S.performance_root=PERFORMANCE_ROOT_D;
+        run(6000);
+        seq_stop(&S);run(1);
+        CHECK(!S.bass_notes_out[0] && !S.bass_notes_out[1],"root change and stop release actual MIDI pitches");
+    }
+    reset();S.send_notes=1;S.performance_root=PERFORMANCE_ROOT_C;
+    P[0].bass[0].gen.root=11;
+    P[0].bass[0].step[0]=(bstep_t){0,G_NOTE|BS_SLIDE};
+    P[0].bass[0].step[1]=(bstep_t){12,G_NOTE};
+    seq_start(&S);run(5300);
+    {
+        int released_zero=0;
+        for(i=0;i<nev;++i)if(evs[i].kind==E_MIDI && evs[i].a==(0x80|S.ch[TRK_BASS0]) && evs[i].b==0)
+            released_zero=1;
+        CHECK(released_zero,"clipped MIDI note zero must receive note-off when root-shifted phrase moves on");
+    }
+    seq_stop(&S);run(1);
+    reset();S.performance_root=PERFORMANCE_ROOT_B;
+    P[0].bass[0].gen.root=0;P[0].bass[0].step[0]=(bstep_t){127,G_NOTE};
+    seq_start(&S);run(1);
+    i=find(E_ON,0,0);CHECK(i>=0 && evs[i].b==127,"rooted upper pitch clips at MIDI 127");
+}
 int main(void)
 {
+    test_performance_root();
     test_drum_timing();
     test_swing_and_rates();
     test_swing_grid();

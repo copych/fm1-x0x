@@ -3,6 +3,8 @@
 #include "pattern.h"
 
 typedef struct { uint32_t seed; uint8_t weird, full; } drumgen_cfg_t;
+enum eDrumFamily { DG_FAMILY_STRAIGHT, DG_FAMILY_ELECTRO, DG_FAMILY_FILL,
+    DG_FAMILY_RESPONSE, DG_FAMILIES_COUNT };
 /* Recognizable straight landmarks; seeded placement transforms the same groove.
  * Canonical voice order lets both kits share one composition vocabulary. */
 enum eDrumRole { DG_KICK, DG_SNARE, DG_LOW, DG_MID, DG_HIGH, DG_RIM, DG_CLAP,
@@ -66,6 +68,19 @@ static inline void drumgen_generate(dpart_t *p, int kit, const drumgen_cfg_t *g)
         for (s = 0; s < 16; ++s) {
             unsigned threshold = priority[role][s];
             int target;
+            /* AcidBox-inspired rhythmic families at the dense end: electro
+             * pickups, end-of-bar fills, or call/response percussion. Canonical
+             * straight landmarks through fullness 75 remain unchanged. The
+             * family depends on the seed, not fullness/weirdness, preserving
+             * nested density and independent displacement of the same groove. */
+            if(threshold==120u && role!=DG_CRASH && role!=DG_CLOSED && role!=DG_OPEN) {
+                static const uint16_t kick_extra[DG_FAMILIES_COUNT]={0,0x0400u,0x4000u,0x4040u};
+                static const uint16_t snare_extra[DG_FAMILIES_COUNT]={0,0x0808u,0xe000u,0x8080u};
+                static const uint16_t perc_extra[DG_FAMILIES_COUNT]={0,0x2222u,0xf000u,0x8888u};
+                unsigned family=drumgen_hash(g->seed)%DG_FAMILIES_COUNT;
+                uint16_t extra=role==DG_KICK?kick_extra[family]:role==DG_SNARE?snare_extra[family]:perc_extra[family];
+                if(extra&(1u<<s))threshold=80u+drumgen_hash(g->seed^((uint32_t)role<<8)^(uint32_t)s)%21u;
+            }
             if (threshold > 75u && threshold <= 100u) {
                 threshold += drumgen_hash(g->seed ^ ((uint32_t)role << 8) ^ (uint32_t)s) % 4u;
                 if (threshold > 100u) threshold = 100u;

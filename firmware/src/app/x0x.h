@@ -18,13 +18,15 @@
 #define PROJ_MAGIC 0x50305830u           /* "0X0P" */
 #define PROJ_FORMAT 1u
 #define PROJ_STEREO 2u
-#define PROJ_SND_REV 6u                  /* 1: the 909 SD has a DECAY pot (index 3; LEVEL.. moved up one);
+#define PROJ_SND_REV 8u                  /* 1: the 909 SD has a DECAY pot (index 3; LEVEL.. moved up one);
                                           * 2: the master's one-knob COMP and FILTER, the delay's TAPE;
                                           * 3: the 909 BD has sends (REV, DLY at 8, 9; PAN moved to 10);
                                           * 4: the 808 BD too (REV, DLY at 7, 8; PAN moved to 9);
                                           * 5: the break's FILTER (pot 2, 64 = off; was unused, 0);
                                           * 6: PING WIDTH (FX_DL_WIDTH; was unused, 0) replaces
-                                          *    PING-PONG's switch (FX_DL_PING): on = 127, off = 0 */
+                                          *    PING-PONG's switch (FX_DL_PING): on = 127, off = 0;
+                                          * 7: nine-choice delay grid; old divisions map to nearest;
+                                          * 8: former brightness byte stores performance root */
 
 typedef struct {
     uint32_t magic, format;
@@ -32,7 +34,7 @@ typedef struct {
     uint16_t bpm_x10;
     uint8_t accent_q7, keysound;         /* black drum keys sound: 0 = only when stopped or recording, 1 = always */
     uint8_t autosave_off;                /* 0: save by itself while stopped and idle (ui.c autosave) */
-    uint8_t rsv_bright;                  /* was the screen's brightness (removed: always full); unused */
+    uint8_t performance_root;            /* ePerformanceRoot; reuses removed brightness byte */
     uint8_t stereo;                      /* the pans the sound has: 0 none (saved mono), 1 the parts', 2 the
                                           * drum voices' too (PROJ_STEREO); a load centres what is missing */
     uint8_t snd_rev;                     /* the sound's layout (PROJ_SND_REV): 0 = before the 909 SD's DECAY */
@@ -45,6 +47,8 @@ typedef struct {
     uint8_t cc_out;                      /* CC OUT: 0 OFF, 1 KNOBS, 2 ALL (CC_OUT_*). Older projects: 0, off */
     uint8_t mix_ch;                      /* MIX MIDI CH: 0 = its default (1), 1-16, 17 = OFF */
 } settings_t;
+_Static_assert(__builtin_offsetof(settings_t, performance_root)==17,
+               "performance root must reuse the old brightness byte");
 
 /* the song and the motion lanes: one blob, split across OBJ_SONG and OBJ_MOTION */
 typedef struct {

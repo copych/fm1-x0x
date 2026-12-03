@@ -24,7 +24,7 @@ static void live_leave(void) { live_fx_release(); live_roll_release(); live_note
 static void live_select(int part, int extend)
 {
     int p;
-    live_fx_release(); live_roll_release(); live_note_release();
+    live_note_release(); /* Held FX/roll keep their key-down target until release. */
     if (extend) {
         unsigned mask = live.selected ^ (1u << part);
         if (!mask) return;
@@ -34,6 +34,7 @@ static void live_select(int part, int extend)
         }
     } else live.selected = (uint8_t)(1u << part);
     ui.part = (uint8_t)part; ui.touched = -1; ui.help = 0;
+    ui.btn_used|=ui.btn&((1u<<B_FX)|(1u<<B_EDIT));
     live.mode=LIVE_INSTRUMENT; live.extra=0;
     if(part<NKIT) live.mix_kit=(uint8_t)part;
     build_pages();
@@ -63,7 +64,7 @@ static void live_solo(enum eLiveSolo kind, int target)
 }
 static void live_edit_select(void)
 {
-    live_fx_release();live_roll_release();live_note_release();
+    live_note_release();
     if(live.mode==LIVE_INSTRUMENT)live.extra^=1;
     else live.extra=0;
     live.mode=LIVE_INSTRUMENT;build_pages();
@@ -71,24 +72,54 @@ static void live_edit_select(void)
 static int live_key(int black, int white, int key, int down)
 {
     if (black >= 0) {
-        if (!down || black >= LIVE_TARGETS) return 1;
-        if (live.mode==LIVE_MIXER && !(ui.btn & ((1u<<B_SEL)|(1u<<B_HOME)|(1u<<B_REC)))) {
-            live_remember_mix(); mute_part(black); return 1;
+        if (down && (black==4 || black==5) && is_303() && !(ui.btn & ((1u<<B_HOME)|(1u<<B_REC)|(1u<<B_SEL)))) {
+            live_note_release();
+            live.mode=(uint8_t)(black==4?LIVE_PHRASE:LIVE_GENERATE);build_pages();
+            say(black==4?"K1: PHRASE OFFSET":"ROOT / DENS / ACC / SLIDE",0);return 1;
         }
+        if (!down || black >= LIVE_TARGETS) return 1;
         if (ui.btn & (1u << B_HOME)) {
-            ui.btn_used |= 1u << B_HOME; live_remember_mix(); mute_part(black);
+            ui.btn_used |= ui.btn&((1u<<B_HOME)|(1u<<B_REC)|(1u<<B_SEL)); live_remember_mix(); mute_part(black);
         } else if (ui.btn & (1u << B_REC)) {
             ui.btn_used |= 1u << B_REC; live_solo(LIVE_SOLO_PART,black);
         } else {
             if (ui.btn & (1u << B_SEL)) ui.btn_used |= 1u << B_SEL;
-            if(!(ui.btn&(1u<<B_SEL)) && black==ui.part)live_edit_select();
-            else live_select(black,(ui.btn & (1u << B_SEL)) != 0);
+            live_select(black,(ui.btn & (1u << B_SEL)) != 0);
         }
         return 1;
     }
     if (white < 0) return 1;
     if(!down && live.roll_key==white){live_roll_release();return 1;}
     if (!down && live.fx_key == white) { live_fx_release(); return 1; }
+    /* Global voice operations win over view-local commands, including AUTO and
+     * DIRECTOR. The last focused kit remains the explicit voice target. */
+    if(down && white<NDRUM && (ui.btn&((1u<<B_HOME)|(1u<<B_REC)))) {
+        ui.btn_used|=ui.btn&((1u<<B_HOME)|(1u<<B_REC)|(1u<<B_FX));
+        if(ui.btn&(1u<<B_HOME)) {
+            ui.btn_used|=1u<<B_HOME;live_remember_mix();mute_track(live.mix_kit,white);
+        } else {
+            int focus=ui.part;ui.btn_used|=1u<<B_REC;ui.part=live.mix_kit;
+            live_solo(LIVE_SOLO_INSTRUMENT,white);ui.part=(uint8_t)focus;
+        }
+        return 1;
+    }
+    /* Held FX is a white-key override in every activity. Knobs still follow
+     * the visible activity; selecting A/B always exposes its native sound. */
+    if (live.mode==LIVE_EFFECTS || (ui.btn & (1u << B_FX))) {
+        if(down && white>=LIVE_EFFECTS_COUNT && white<LIVE_EFFECTS_COUNT+SNARE_ROLL_RATES_COUNT){
+            if(!seq.playing || seq.ext || !engine_live_clock_ready()){
+                warn(seq.ext?"ROLL: INTERNAL CLOCK":"ROLL: PLAY / 909 16",0);return 1;
+            }
+            ui.btn_used|=1u<<B_FX;live.roll_key=(int8_t)white;live.roll_kit=live.mix_kit;
+            engine_snare_roll(live.roll_kit,white-LIVE_EFFECTS_COUNT);return 1;
+        }
+        if (!down || white >= LIVE_EFFECTS_COUNT) return 1;
+        if(!seq.playing || !engine_live_clock_ready()){warn("FX: PLAY / 909 16",0);return 1;}
+        ui.btn_used |= 1u << B_FX;
+        live_fx_release(); live.fx_key = (int8_t)white;
+        engine_momentary(white);
+        return 1;
+    }
     if(live.mode==LIVE_MIXER) {
         if(down && white<NDRUM) {
             if(ui.btn&(1u<<B_REC)) {
@@ -118,31 +149,11 @@ static int live_key(int black, int white, int key, int down)
         if (white<SECTIONS_COUNT) engine_section_queue(white);
         else if (white==7 || white==8) engine_section_resize(white==7?-1:1);
         else if (white==9) {
-            if (!engine_director_request(is_drum()?ui.part:0)) warn("DIRECTOR NOT READY",0);
+            if (!engine_director_request(live.mix_kit)) warn("DIRECTOR NOT READY",0);
         }
         return 1;
     }
-    if (down && white < NDRUM && is_drum() && (ui.btn & (1u << B_HOME))) {
-        ui.btn_used |= 1u << B_HOME; live_remember_mix(); mute_track(ui.part,white); return 1;
-    }
-    if (down && white < NDRUM && is_drum() && (ui.btn & (1u << B_REC))) {
-        ui.btn_used |= 1u << B_REC; live_solo(LIVE_SOLO_INSTRUMENT,white); return 1;
-    }
-    if (live.mode==LIVE_EFFECTS || (ui.btn & (1u << B_FX))) {
-        if(down && white>=LIVE_EFFECTS_COUNT && white<LIVE_EFFECTS_COUNT+SNARE_ROLL_RATES_COUNT){
-            if(!seq.playing || seq.ext || !engine_live_clock_ready()){
-                warn(seq.ext?"ROLL: INTERNAL CLOCK":"ROLL: PLAY / 909 16",0);return 1;
-            }
-            ui.btn_used|=1u<<B_FX;live.roll_key=(int8_t)white;
-            engine_snare_roll(live.mix_kit,white-LIVE_EFFECTS_COUNT);return 1;
-        }
-        if (!down || white >= LIVE_EFFECTS_COUNT) return 1;
-        if(!seq.playing || !engine_live_clock_ready()){warn("FX: PLAY / 909 16",0);return 1;}
-        ui.btn_used |= 1u << B_FX;
-        live_fx_release(); live.fx_key = (int8_t)white;
-        engine_momentary(white);
-        return 1;
-    }
+    if (live.mode==LIVE_PHRASE || live.mode==LIVE_GENERATE) return 1; /* no note/macros */
     if (is_drum()) {
         if (!down || white >= NDRUM) return 1;
         if (ui.btn & (1u << B_HOME)) {
@@ -203,7 +214,7 @@ static void live_like(void)
 static int live_button(int b)
 {
     if (b==B_EDIT || b==B_LFO || b==B_FX || b==B_ENV) {
-        live_fx_release(); live_roll_release(); live_note_release();
+        live_note_release();
         if(b==B_EDIT) {live_edit_select();return 1;}
         else if(b==B_LFO) {
             if(live.mode==LIVE_MIXER)live_mix_cycle(1);
@@ -218,7 +229,7 @@ static int live_button(int b)
         if(ui.btn & (1u<<B_SEL)) {
             ui.btn_used|=1u<<B_SEL; set_view(V_HOME);
         } else {
-            live_fx_release(); live_roll_release(); live_note_release();
+            live_note_release();
             live.mode=LIVE_INSTRUMENT; live.extra=0; build_pages();
         }
         return 1;
@@ -237,7 +248,11 @@ static int live_button(int b)
         if (!engine_perform_request(PERFORM_REDO,0,0)) warn("NO MUSICAL REDO",0);
         return 1;
     }
-    if (b == B_SAVE || b == B_PLAY) return 0;
+    if (b == B_SAVE) return 0;
+    if (b == B_PLAY) {
+        if(seq.playing){live_fx_release();live_roll_release();}
+        return 0;
+    }
     if (b == B_SEL) {
         if (ui.btn & (1u << B_HOME)) {
             ui.btn_used |= 1u << B_HOME; live_solo_clear();
@@ -246,10 +261,7 @@ static int live_button(int b)
             live.restore_valid = 0; say("MIX RESTORED",0);
         } else live.selected = (uint8_t)(1u << ui.part);
     } else if (b == B_ARP) {
-        if(live.mode!=LIVE_DIRECTOR) { live_fx_release(); live_roll_release(); live.mode=LIVE_DIRECTOR; build_pages(); return 1; }
-        if (engine_director_pending()) { engine_director_cancel(); say("DIRECTOR CANCEL",0); }
-        else if (engine_director_request(is_drum() ? ui.part : 0)) say("DIRECTOR QUEUED",0);
-        else warn("DIRECTOR NOT READY","GENERATE A / 16 STEP");
+        live.mode=LIVE_DIRECTOR; build_pages();
     } else if (b == B_REC) {
         if (ui.btn & (1u << B_HOME)) ui.btn_used |= 1u << B_HOME;
         if (engine_director_pending()) { engine_director_cancel(); say("DIRECTOR CANCEL",0); }
@@ -288,11 +300,22 @@ static void live_capture_tick(void)
 static void live_knob(int knob, int delta)
 {
     int focus = ui.part, p, step = delta;
+    if(live.mode==LIVE_GENERATE && knob==0) {
+        pref_t r=PR(R_ROOT,0,0,0);pref_set(r,pref_get(r)+delta);return;
+    }
+    if(live.mode==LIVE_PHRASE) {
+        if(knob==0 && delta) {
+            /* No encoder acceleration: every reported step is a sixteenth. */
+            if(delta < -NSTEPS)delta=-NSTEPS;
+            if(delta > NSTEPS)delta=NSTEPS;
+            if(!engine_phrase_rotate(live.selected,delta))warn("OFFSET NOT READY","FWD / 16TH / NO AUTO");
+        }
+        return;
+    }
     int takeover=live.mode==LIVE_EFFECTS && live.fx_view==LIVE_FX_GESTURES && knob<2?
         engine_master_value(knob==0?MST_DJF:MST_PUMP):-1;
     enum eLiveLayer layer = live_layer();
     const x0x_param_t *d = pref_desc(live_ref(focus,knob));
-    live_fx_release();
     if(live.mode==LIVE_AUTOMATION) {
         int value;
         uint8_t *field=knob==0?&live.auto_parameter:knob==1?&live.auto_depth:knob==2?&live.auto_period:&live.auto_shape;

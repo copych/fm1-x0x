@@ -102,6 +102,9 @@ enum { FX_VOLUME, FX_DIST, FX_DRIVE, FX_COMP,
        FX_DL_HPF, FX_DL_TYPE, FX_DL_WEAR, FX_DL_PING,
        FX_DL_TAPE, FX_DL_WIDTH, FX_NPARAMS };
 
+enum eDelayDivision { DELAY_1_32, DELAY_1_16, DELAY_1_4, DELAY_3_8,
+    DELAY_1_2, DELAY_5_8, DELAY_6_8, DELAY_7_8, DELAY_1_1, DELAY_DIVISIONS_COUNT };
+
 struct fxbus {
     /* reverb */
     float rv_level;
