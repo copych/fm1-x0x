@@ -1,9 +1,8 @@
-# Live14 local play build
+# X0X Live14 controls
 
 Live14 includes shared-root generation, phrase offset, the nine-choice delay
-grid and the revised LIVE selection workflow. This is a local play build;
-GitHub Pages still serves Live12 until a separate publication. Functional tests
-have not been run on Live14; earlier Live13 results do not validate this build.
+grid and the revised LIVE selection workflow. Functional tests have not been
+run on Live14; earlier Live13 results do not validate this build.
 
 Live14 starts on LIVE: one performance surface with latched sections. Select a
 section, release its button, then use the knobs and musical keys. No pagination.

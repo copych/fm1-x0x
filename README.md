@@ -5,16 +5,13 @@ bassline, keep an idea you like, develop it, bring in drums and direct the next
 break or drop. Two independent 303s, 909 and 808 drums, hands-on sound controls
 and performance effects share one LIVE interface.
 
-**Current source/local build: 1.2.1-live14 · experimental.**
-The public browser and installer links below still serve Live12. Live14 is
-available locally at `http://127.0.0.1:8001/emu/` and `/install/` when the local
-server is running. Hardware validation is pending; Live14 functional tests
-have not been run. The controls below describe Live14.
+**Current version: 1.2.1-live14 · experimental.** Hardware validation is pending;
+Live14 functional tests have not been run. The controls below describe Live14.
 
 **[Play in your browser](https://copych.github.io/fm1-x0x/emu/)** ·
 **[Install on FM-1](https://copych.github.io/fm1-x0x/install/)** ·
 **[Full controls guide](https://copych.github.io/fm1-x0x/performance/)** ·
-**[Download firmware](https://copych.github.io/fm1-x0x/firmware/x0x-1.2.1-live12.fwsc)**
+**[Download firmware](https://copych.github.io/fm1-x0x/firmware/x0x-1.2.1-live14.fwsc)**
 
 ## What it does
 
